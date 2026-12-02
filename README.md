@@ -14,7 +14,7 @@ Szkielet aplikacji: konfiguracja Next.js, TypeScript, Tailwind i Prisma, pełny 
 - Rejestracja z potwierdzeniem adresu e-mail (link wysyłany przez SMTP, lokalnie Mailpit) i ponowną wysyłką linku.
 - Logowanie z opcją „Zapamiętaj mnie”, wylogowanie, reset hasła przez e-mail.
 - Sesje w ciasteczkach httpOnly, ochrona CSRF (nagłówek X-Seria + kontrola Origin), limity prób logowania i rejestracji, nagłówki bezpieczeństwa.
-- Middleware chroniący ekrany aplikacji przed niezalogowanymi.
+- Ekrany aplikacji dostępne tylko po zalogowaniu: każde żądanie API sprawdza sesję na serwerze, a strona główna przekierowuje do pulpitu albo logowania.
 - Układ aplikacji: boczna nawigacja na komputerze, dolny pasek na telefonie, menu konta.
 - Pulpit powitalny z danymi konta (e-mail, cel tygodniowy, strefa czasowa).
 - Baza ćwiczeń: wyszukiwanie po nazwie, filtr sprzętu i partii mięśniowej, szczegóły ćwiczenia (mięśnie główne i pomocnicze, kroki techniki).
