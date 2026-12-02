@@ -1,0 +1,527 @@
+// SERIA – model danych.
+// Nazwy tabel i kolumn w bazie są polskie (bez znaków diakrytycznych), zgodnie z ERD.
+// Modele Prisma mają nazwy PascalCase (@@map), pola mają te same nazwy co kolumny.
+// Dodatkowe ograniczenia (CHECK, częściowe indeksy UNIQUE) są w migracjach SQL – patrz docs/data-dictionary.md.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────────────────── Enumy ─────────────────────────
+
+enum RolaUzytkownika {
+  uzytkownik
+  admin
+
+  @@map("rola_uzytkownika")
+}
+
+enum StatusKonta {
+  aktywne
+  zablokowane
+  niepotwierdzone
+
+  @@map("status_konta")
+}
+
+enum TypTokenu {
+  odswiezanie // token sesji (przechowywany jako hash)
+  reset_hasla
+  weryfikacja
+
+  @@map("typ_tokenu")
+}
+
+enum CelPlanu {
+  sila
+  hipertrofia
+  ogolna
+
+  @@map("cel_planu")
+}
+
+enum Poziom {
+  poczatkujacy
+  sredni
+  zaawansowany
+
+  @@map("poziom")
+}
+
+enum StatusPlanu {
+  szkic
+  opublikowany
+  zarchiwizowany
+
+  @@map("status_planu")
+}
+
+enum TypPomiaru {
+  ciezar_powtorzenia
+  powtorzenia
+  czas
+
+  @@map("typ_pomiaru")
+}
+
+enum StatusCwiczenia {
+  szkic
+  oczekuje
+  opublikowane
+  ukryte
+  odrzucone
+
+  @@map("status_cwiczenia")
+}
+
+/// Sposób liczenia obciążenia. W bazie ZAWSZE zapisujemy całkowite zewnętrzne obciążenie serii.
+/// calkowity – sztanga (z gryfem), maszyna, wyciąg; para – dwa hantle/kettle (UI: 2 × X kg, baza: 2X);
+/// masa_ciala – ćwiczenie z masą ciała, ciezar_kg = opcjonalne obciążenie dodatkowe (masa ciała NIE jest doliczana).
+enum TrybObciazenia {
+  calkowity
+  para
+  masa_ciala
+
+  @@map("tryb_obciazenia")
+}
+
+enum RolaPartii {
+  glowna
+  pomocnicza
+
+  @@map("rola_partii")
+}
+
+enum StatusTreningu {
+  w_toku
+  ukonczony
+  przerwany
+
+  @@map("status_treningu")
+}
+
+enum TypSerii {
+  rozgrzewkowa
+  robocza
+
+  @@map("typ_serii")
+}
+
+enum TypRekordu {
+  jeden_rm      @map("1rm")
+  e1rm
+  max_powtorzen
+  max_czas
+
+  @@map("typ_rekordu")
+}
+
+// ───────────────────────── Konta ─────────────────────────
+
+model Uzytkownik {
+  id                  String          @id @default(uuid()) @db.Uuid
+  email               String          @unique @db.VarChar(254) // zapisywany znormalizowany (trim + lowercase)
+  haslo_hash          String          @db.VarChar(255)
+  nazwa_wyswietlana   String          @db.VarChar(60)
+  rola                RolaUzytkownika @default(uzytkownik)
+  status              StatusKonta     @default(niepotwierdzone)
+  cel_tygodniowy      Int             @default(3)
+  strefa_czasowa      String          @default("Europe/Warsaw") @db.VarChar(64)
+  przerwa_domyslna_s  Int             @default(120)
+  email_zweryfikowano DateTime?       @db.Timestamptz(3)
+  utworzono           DateTime        @default(now()) @db.Timestamptz(3)
+  zmieniono           DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+  ostatnie_logowanie  DateTime?       @db.Timestamptz(3)
+
+  tokeny               TokenAutoryzacji[]
+  zdarzenia            DziennikZdarzen[]
+  pomiary              PomiarCiala[]
+  plany                Plan[]
+  realizacje           RealizacjaPlanu[]
+  treningi             Trening[]
+  rekordy              Rekord[]
+  cwiczenia_autorskie  Cwiczenie[]        @relation("autor")
+  cwiczenia_zatwierdz  Cwiczenie[]        @relation("zatwierdzil")
+  mutacje              MutacjaKlienta[]
+
+  @@index([rola, status])
+  @@map("uzytkownicy")
+}
+
+model TokenAutoryzacji {
+  id             String     @id @default(uuid()) @db.Uuid
+  uzytkownik_id  String     @db.Uuid
+  typ            TypTokenu
+  token_hash     String     @unique @db.VarChar(128) // SHA-256 tokenu – jawny token nigdy nie trafia do bazy
+  wygasa         DateTime   @db.Timestamptz(3)
+  uzyto          DateTime?  @db.Timestamptz(3) // null = aktywny; dla sesji = moment unieważnienia
+  zapamietaj     Boolean    @default(false)
+  ostatnio_uzyto DateTime?  @db.Timestamptz(3)
+  utworzono      DateTime   @default(now()) @db.Timestamptz(3)
+  uzytkownik     Uzytkownik @relation(fields: [uzytkownik_id], references: [id], onDelete: Cascade)
+
+  @@index([uzytkownik_id, typ])
+  @@map("tokeny_autoryzacji")
+}
+
+model DziennikZdarzen {
+  id           String      @id @default(uuid()) @db.Uuid
+  wykonawca_id String?     @db.Uuid
+  akcja        String      @db.VarChar(64)
+  typ_obiektu  String      @db.VarChar(64)
+  obiekt_id    String?     @db.VarChar(64) // UUID lub id słownika
+  dane         Json?
+  utworzono    DateTime    @default(now()) @db.Timestamptz(3)
+  wykonawca    Uzytkownik? @relation(fields: [wykonawca_id], references: [id], onDelete: SetNull)
+
+  @@index([utworzono(sort: Desc)])
+  @@index([wykonawca_id])
+  @@index([typ_obiektu, obiekt_id])
+  @@map("dziennik_zdarzen")
+}
+
+model PomiarCiala {
+  id                     String     @id @default(uuid()) @db.Uuid
+  uzytkownik_id          String     @db.Uuid
+  data_pomiaru           DateTime   @db.Date
+  masa_kg                Decimal    @db.Decimal(5, 2)
+  tkanka_tluszczowa_proc Decimal?   @db.Decimal(4, 1)
+  utworzono              DateTime   @default(now()) @db.Timestamptz(3)
+  zmieniono              DateTime   @default(now()) @updatedAt @db.Timestamptz(3)
+  uzytkownik             Uzytkownik @relation(fields: [uzytkownik_id], references: [id], onDelete: Cascade)
+
+  @@unique([uzytkownik_id, data_pomiaru])
+  @@map("pomiary_ciala")
+}
+
+// ───────────────────────── Słowniki i ćwiczenia ─────────────────────────
+
+model Sprzet {
+  id        Int         @id @default(autoincrement())
+  nazwa     String      @unique @db.VarChar(60)
+  cwiczenia Cwiczenie[]
+
+  @@map("sprzet")
+}
+
+/// Grupy (nadrzedna_id = null: Klatka, Plecy, Nogi, Barki, Ramiona, Brzuch) oraz szczegółowe mięśnie (nadrzedna_id → grupa).
+model PartiaMiesni {
+  id            Int              @id @default(autoincrement())
+  nazwa         String           @unique @db.VarChar(60)
+  nadrzedna_id  Int?
+  kolejnosc     Int              @default(0)
+  nadrzedna     PartiaMiesni?    @relation("hierarchia", fields: [nadrzedna_id], references: [id], onDelete: Restrict)
+  podrzedne     PartiaMiesni[]   @relation("hierarchia")
+  cwiczenia     CwiczeniePartia[]
+  dominujace_w  Cwiczenie[]      @relation("grupa_dominujaca")
+
+  @@index([nadrzedna_id])
+  @@map("partie_miesni")
+}
+
+model Cwiczenie {
+  id                  String          @id @default(uuid()) @db.Uuid
+  nazwa               String          @db.VarChar(80)
+  nazwa_szukaj        String          @db.VarChar(80) // lowercase bez polskich znaków – do wyszukiwania
+  slug                String          @unique @db.VarChar(96)
+  typ_pomiaru         TypPomiaru
+  poziom              Poziom
+  sprzet_id           Int
+  tryb_obciazenia     TrybObciazenia  @default(calkowity)
+  jednostronne        Boolean         @default(false) // powtórzenia podawane „na stronę”
+  grupa_dominujaca_id Int? // grupa używana w sumowalnych słupkach „serie na partię”
+  technika            String?         @db.Text // kroki techniki – jeden krok w linii
+  media_url           String?         @db.VarChar(500)
+  status              StatusCwiczenia @default(szkic)
+  autor_id            String?         @db.Uuid
+  zatwierdzil_id      String?         @db.Uuid
+  powod_decyzji       String?         @db.VarChar(500)
+  decyzja_data        DateTime?       @db.Timestamptz(3)
+  utworzono           DateTime        @default(now()) @db.Timestamptz(3)
+  zmieniono           DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  sprzet           Sprzet             @relation(fields: [sprzet_id], references: [id], onDelete: Restrict)
+  grupa_dominujaca PartiaMiesni?      @relation("grupa_dominujaca", fields: [grupa_dominujaca_id], references: [id], onDelete: SetNull)
+  autor            Uzytkownik?        @relation("autor", fields: [autor_id], references: [id], onDelete: SetNull)
+  zatwierdzil      Uzytkownik?        @relation("zatwierdzil", fields: [zatwierdzil_id], references: [id], onDelete: SetNull)
+  partie           CwiczeniePartia[]
+  w_planach        CwiczeniePlanu[]
+  w_treningach     CwiczenieTreningu[]
+  rekordy          Rekord[]
+
+  @@index([status])
+  @@index([sprzet_id])
+  @@index([autor_id, status])
+  @@index([nazwa_szukaj])
+  @@map("cwiczenia")
+}
+
+model CwiczeniePartia {
+  cwiczenie_id String       @db.Uuid
+  partia_id    Int
+  rola         RolaPartii
+  cwiczenie    Cwiczenie    @relation(fields: [cwiczenie_id], references: [id], onDelete: Cascade)
+  partia       PartiaMiesni @relation(fields: [partia_id], references: [id], onDelete: Restrict)
+
+  @@id([cwiczenie_id, partia_id])
+  @@index([partia_id])
+  @@map("cwiczenia_partie")
+}
+
+// ───────────────────────── Plany ─────────────────────────
+
+model Plan {
+  id                String      @id @default(uuid()) @db.Uuid
+  wlasciciel_id     String?     @db.Uuid // null = plan systemowy (szablon)
+  plan_zrodlowy_id  String?     @db.Uuid // skąd skopiowano
+  szablon           Boolean     @default(false)
+  nazwa             String      @db.VarChar(80)
+  opis              String?     @db.VarChar(500)
+  cel               CelPlanu
+  poziom            Poziom
+  liczba_tygodni    Int
+  krok_progresji_kg Decimal?    @db.Decimal(5, 2) // null = bez auto-progresji
+  szacowany_czas_min Int?
+  status            StatusPlanu @default(szkic)
+  wersja            Int         @default(1)
+  utworzono         DateTime    @default(now()) @db.Timestamptz(3)
+  zmieniono         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+
+  wlasciciel    Uzytkownik?       @relation(fields: [wlasciciel_id], references: [id], onDelete: Cascade)
+  plan_zrodlowy Plan?             @relation("kopia", fields: [plan_zrodlowy_id], references: [id], onDelete: SetNull)
+  kopie         Plan[]            @relation("kopia")
+  dni           DzienPlanu[]
+  realizacje    RealizacjaPlanu[]
+
+  @@index([wlasciciel_id, status])
+  @@index([szablon, status])
+  @@index([plan_zrodlowy_id])
+  @@map("plany")
+}
+
+model RealizacjaPlanu {
+  id                String      @id @default(uuid()) @db.Uuid
+  uzytkownik_id     String      @db.Uuid
+  plan_id           String      @db.Uuid
+  data_startu       DateTime    @db.Date
+  biezacy_tydzien   Int         @default(1)
+  aktywna           Boolean     @default(true)
+  data_zakonczenia  DateTime?   @db.Date
+  powod_zakonczenia String?     @db.VarChar(20) // ukonczona | zakonczona_wczesniej | zastapiona
+  utworzono         DateTime    @default(now()) @db.Timestamptz(3)
+  zmieniono         DateTime    @default(now()) @updatedAt @db.Timestamptz(3)
+
+  uzytkownik Uzytkownik      @relation(fields: [uzytkownik_id], references: [id], onDelete: Cascade)
+  plan       Plan            @relation(fields: [plan_id], references: [id], onDelete: Restrict)
+  treningi   Trening[]
+  cele       CelRealizacji[]
+
+  @@index([uzytkownik_id, aktywna])
+  @@index([plan_id])
+  @@map("realizacje_planow")
+}
+
+model DzienPlanu {
+  id             String    @id @default(uuid()) @db.Uuid
+  plan_id        String    @db.Uuid
+  kolejnosc      Int
+  nazwa          String    @db.VarChar(60)
+  zarchiwizowano DateTime? @db.Timestamptz(3) // dzień usunięty z planu, ale powiązany z historią
+
+  plan      Plan             @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  cwiczenia CwiczeniePlanu[]
+  treningi  Trening[]
+
+  @@unique([plan_id, kolejnosc])
+  @@map("dni_planu")
+}
+
+model CwiczeniePlanu {
+  id                   String   @id @default(uuid()) @db.Uuid
+  dzien_planu_id       String   @db.Uuid
+  cwiczenie_id         String   @db.Uuid
+  kolejnosc            Int
+  docelowe_serie       Int
+  docelowe_powtorzenia Int?
+  docelowy_ciezar_kg   Decimal? @db.Decimal(6, 2)
+  procent_1rm          Decimal? @db.Decimal(5, 2)
+  docelowy_czas_s      Int?
+  przerwa_s            Int      @default(90)
+
+  dzien        DzienPlanu          @relation(fields: [dzien_planu_id], references: [id], onDelete: Cascade)
+  cwiczenie    Cwiczenie           @relation(fields: [cwiczenie_id], references: [id], onDelete: Restrict)
+  tygodnie     CelCwiczeniaTygodnia[]
+  w_treningach CwiczenieTreningu[]
+  cele_real    CelRealizacji[]
+
+  @@unique([dzien_planu_id, kolejnosc])
+  @@index([cwiczenie_id])
+  @@map("cwiczenia_planu")
+}
+
+/// Periodyzacja: nadpisanie celów ćwiczenia planu w konkretnym tygodniu (null = wartość bazowa).
+model CelCwiczeniaTygodnia {
+  id                   String   @id @default(uuid()) @db.Uuid
+  cwiczenie_planu_id   String   @db.Uuid
+  tydzien              Int
+  docelowe_serie       Int?
+  docelowe_powtorzenia Int?
+  docelowy_ciezar_kg   Decimal? @db.Decimal(6, 2)
+  procent_1rm          Decimal? @db.Decimal(5, 2)
+  docelowy_czas_s      Int?
+  przerwa_s            Int?
+
+  cwiczenie_planu CwiczeniePlanu @relation(fields: [cwiczenie_planu_id], references: [id], onDelete: Cascade)
+
+  @@unique([cwiczenie_planu_id, tydzien])
+  @@map("cele_cwiczen_tygodni")
+}
+
+/// Indywidualna progresja liniowa w ramach realizacji – nie zmienia planu ani historii.
+model CelRealizacji {
+  id                  String   @id @default(uuid()) @db.Uuid
+  realizacja_id       String   @db.Uuid
+  cwiczenie_planu_id  String   @db.Uuid
+  ciezar_kg           Decimal  @db.Decimal(6, 2)
+  poprzedni_ciezar_kg Decimal? @db.Decimal(6, 2)
+  zrodlowy_trening_id String?  @db.Uuid // trening, który spowodował ostatnią zmianę
+  zmieniono           DateTime @default(now()) @updatedAt @db.Timestamptz(3)
+
+  realizacja      RealizacjaPlanu @relation(fields: [realizacja_id], references: [id], onDelete: Cascade)
+  cwiczenie_planu CwiczeniePlanu  @relation(fields: [cwiczenie_planu_id], references: [id], onDelete: Cascade)
+  zrodlowy_trening Trening?       @relation(fields: [zrodlowy_trening_id], references: [id], onDelete: SetNull)
+
+  @@unique([realizacja_id, cwiczenie_planu_id])
+  @@map("cele_realizacji")
+}
+
+// ───────────────────────── Treningi ─────────────────────────
+
+model Trening {
+  id                     String         @id @db.Uuid // generowany przez klienta (offline)
+  uzytkownik_id          String         @db.Uuid
+  realizacja_id          String?        @db.Uuid // null = trening dowolny
+  dzien_planu_id         String?        @db.Uuid
+  tytul                  String         @db.VarChar(80) // kopia nazwy dnia
+  nazwa_planu            String?        @db.VarChar(80) // kopia nazwy planu
+  tydzien_realizacji     Int?
+  rozpoczeto             DateTime       @db.Timestamptz(3)
+  zakonczono             DateTime?      @db.Timestamptz(3)
+  status                 StatusTreningu @default(w_toku)
+  notatki                String?        @db.VarChar(2000)
+  progresja_zastosowana  DateTime?      @db.Timestamptz(3)
+  zalicza_dzien          Boolean        @default(false) // czy ukończenie zaliczyło dzień cyklu realizacji
+  wersja                 Int            @default(1)
+  urzadzenie             String?        @db.VarChar(64) // urządzenie ostatniej zmiany (wykrywanie konfliktów)
+  utworzono              DateTime       @default(now()) @db.Timestamptz(3)
+  zmieniono              DateTime       @default(now()) @updatedAt @db.Timestamptz(3)
+
+  uzytkownik Uzytkownik          @relation(fields: [uzytkownik_id], references: [id], onDelete: Cascade)
+  realizacja RealizacjaPlanu?    @relation(fields: [realizacja_id], references: [id], onDelete: SetNull)
+  dzien      DzienPlanu?         @relation(fields: [dzien_planu_id], references: [id], onDelete: SetNull)
+  cwiczenia  CwiczenieTreningu[]
+  progresje  CelRealizacji[]
+
+  @@index([uzytkownik_id, rozpoczeto(sort: Desc)])
+  @@index([uzytkownik_id, status])
+  @@index([realizacja_id])
+  @@index([dzien_planu_id])
+  @@map("treningi")
+}
+
+model CwiczenieTreningu {
+  id                 String          @id @db.Uuid
+  trening_id         String          @db.Uuid
+  cwiczenie_id       String          @db.Uuid
+  cwiczenie_planu_id String?         @db.Uuid
+  kolejnosc          Int
+  notatka            String?         @db.VarChar(1000)
+  // Migawka celu skopiowana przy starcie (późniejsze zmiany planu nie zmieniają historii)
+  nazwa_cwiczenia    String          @db.VarChar(80)
+  typ_pomiaru        TypPomiaru
+  tryb_obciazenia    TrybObciazenia
+  cel_serie          Int?
+  cel_powtorzenia    Int?
+  cel_czas_s         Int?
+  cel_ciezar_kg      Decimal?        @db.Decimal(6, 2)
+  cel_procent_1rm    Decimal?        @db.Decimal(5, 2)
+  cel_przerwa_s      Int?
+  podstawa_ciezaru   String?         @db.VarChar(120) // np. „75% z e1RM 140 kg (szacunek)”
+  wersja             Int             @default(1)
+  urzadzenie         String?         @db.VarChar(64)
+  zmieniono          DateTime        @default(now()) @updatedAt @db.Timestamptz(3)
+
+  trening         Trening         @relation(fields: [trening_id], references: [id], onDelete: Cascade)
+  cwiczenie       Cwiczenie       @relation(fields: [cwiczenie_id], references: [id], onDelete: Restrict)
+  cwiczenie_planu CwiczeniePlanu? @relation(fields: [cwiczenie_planu_id], references: [id], onDelete: SetNull)
+  serie           Seria[]
+
+  @@unique([trening_id, kolejnosc])
+  @@index([cwiczenie_id])
+  @@index([cwiczenie_planu_id])
+  @@map("cwiczenia_treningu")
+}
+
+model Seria {
+  id                    String    @id @db.Uuid
+  cwiczenie_treningu_id String    @db.Uuid
+  numer                 Int
+  typ                   TypSerii  @default(robocza)
+  ciezar_kg             Decimal?  @db.Decimal(6, 2) // całkowite zewnętrzne obciążenie
+  powtorzenia           Int?
+  czas_s                Int?
+  rpe                   Decimal?  @db.Decimal(3, 1)
+  wykonano              DateTime? @db.Timestamptz(3) // null = nieodhaczona
+  wersja                Int       @default(1)
+  urzadzenie            String?   @db.VarChar(64)
+  zmieniono             DateTime  @default(now()) @updatedAt @db.Timestamptz(3)
+
+  cwiczenie_treningu CwiczenieTreningu @relation(fields: [cwiczenie_treningu_id], references: [id], onDelete: Cascade)
+  rekordy            Rekord[]
+
+  @@unique([cwiczenie_treningu_id, numer])
+  @@map("serie")
+}
+
+/// Historyczne zdarzenia ustanowienia rekordu. Aktualny PR = maksimum wartości danego typu.
+model Rekord {
+  id            String     @id @default(uuid()) @db.Uuid
+  uzytkownik_id String     @db.Uuid
+  cwiczenie_id  String     @db.Uuid
+  seria_id      String     @db.Uuid
+  typ           TypRekordu
+  wartosc       Decimal    @db.Decimal(10, 4)
+  ustanowiono   DateTime   @db.Timestamptz(3)
+
+  uzytkownik Uzytkownik @relation(fields: [uzytkownik_id], references: [id], onDelete: Cascade)
+  cwiczenie  Cwiczenie  @relation(fields: [cwiczenie_id], references: [id], onDelete: Restrict)
+  seria      Seria      @relation(fields: [seria_id], references: [id], onDelete: Cascade)
+
+  @@unique([uzytkownik_id, cwiczenie_id, typ, seria_id])
+  @@index([uzytkownik_id, cwiczenie_id, typ])
+  @@index([uzytkownik_id, ustanowiono(sort: Desc)])
+  @@index([seria_id])
+  @@map("rekordy")
+}
+
+// ───────────────────────── Synchronizacja ─────────────────────────
+
+/// Trwała deduplikacja mutacji offline (unikalne: użytkownik + client_mutation_id).
+model MutacjaKlienta {
+  id                 String     @id @default(uuid()) @db.Uuid
+  uzytkownik_id      String     @db.Uuid
+  client_mutation_id String     @db.Uuid
+  typ                String     @db.VarChar(48)
+  wynik              Json
+  utworzono          DateTime   @default(now()) @db.Timestamptz(3)
+  uzytkownik         Uzytkownik @relation(fields: [uzytkownik_id], references: [id], onDelete: Cascade)
+
+  @@unique([uzytkownik_id, client_mutation_id])
+  @@index([utworzono])
+  @@map("mutacje_klienta")
+}
