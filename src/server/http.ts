@@ -125,3 +125,16 @@ export function query<T extends z.ZodType>(req: NextRequest, schema: T): z.infer
   });
   return schema.parse(obj);
 }
+
+export const uuidParam = z.uuid({ message: "Niepoprawny identyfikator" });
+export function idParam(params: Params, key = "id"): string {
+  const r = uuidParam.safeParse(params[key]);
+  if (!r.success) throw new ApiError(404, "nie_znaleziono", "Nie znaleziono zasobu");
+  return r.data;
+}
+
+/** Decimal Prisma → number (lub null). */
+export function num(d: Prisma.Decimal | number | null | undefined): number | null {
+  if (d === null || d === undefined) return null;
+  return typeof d === "number" ? d : d.toNumber();
+}

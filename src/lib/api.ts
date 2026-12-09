@@ -93,3 +93,19 @@ export function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
   return "Wystąpił nieoczekiwany błąd";
 }
+
+/** Pobranie pliku (CSV/JSON) z zachowaniem sesji. */
+export async function downloadFile(path: string, fallbackName: string) {
+  const res = await apiFetch<Response>(path, { raw: true });
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") ?? "";
+  const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

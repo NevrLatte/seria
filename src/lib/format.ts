@@ -2,7 +2,41 @@
 
 export const DEFAULT_TZ = "Europe/Warsaw";
 
+const nf = (min: number, max: number) =>
+  new Intl.NumberFormat("pl-PL", {
+    minimumFractionDigits: min,
+    maximumFractionDigits: max,
+    useGrouping: true,
+  });
+
 const NBSP = " ";
+
+/** 92.5 → „92,5”, 100 → „100”, 7960 → „7 960” */
+export function formatNumber(n: number, maxFraction = 2): string {
+  // pl-PL nie grupuje liczb 4-cyfrowych – wymuszamy spację dla czytelności (7 960 kg, jak w makietach)
+  const s = nf(0, maxFraction).format(n);
+  if (Math.abs(n) >= 1000 && Math.abs(n) < 10000 && !/\s/.test(s)) {
+    const [int, frac] = s.split(",");
+    const neg = int.startsWith("-");
+    const digits = neg ? int.slice(1) : int;
+    const grouped = digits.slice(0, digits.length - 3) + NBSP + digits.slice(-3);
+    return (neg ? "-" : "") + grouped + (frac ? "," + frac : "");
+  }
+  return s.replace(/ /g, NBSP);
+}
+
+export function formatKg(n: number | null | undefined, maxFraction = 2): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return "—";
+  return `${formatNumber(n, maxFraction)}${NBSP}kg`;
+}
+
+/** Ciężar w trybie „para”: 40 → „2 × 20 kg”. */
+export function formatLoad(total: number | null | undefined, tryb: string): string {
+  if (total === null || total === undefined) return tryb === "masa_ciala" ? "masa ciała" : "—";
+  if (tryb === "para") return `2${NBSP}×${NBSP}${formatKg(total / 2)}`;
+  if (tryb === "masa_ciala") return total > 0 ? `+${formatKg(total)}` : "masa ciała";
+  return formatKg(total);
+}
 
 /** 4 h 33 min */
 export function formatHoursMinutes(ms: number): string {
@@ -13,6 +47,41 @@ export function formatHoursMinutes(ms: number): string {
   return `${h}${NBSP}h ${m}${NBSP}min`;
 }
 
+/** 1:24 */
+export function formatMmSs(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const m = Math.floor(s / 60);
+  return `${m}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** „1:30” lub „90” → sekundy */
+export function parseMmSs(v: string): number | null {
+  const t = v.trim();
+  if (!t) return null;
+  if (/^\d+$/.test(t)) return Number(t);
+  const m = /^(\d+):([0-5]?\d)$/.exec(t);
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+/** Parsuje liczbę wpisaną z przecinkiem lub kropką. Zwraca null dla pustej/niepoprawnej. */
+export function parseDecimal(v: string | number | null | undefined): number | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  const t = v.trim().replace(/\s/g, "").replace(",", ".");
+  if (!t) return null;
+  if (!/^-?\d+(\.\d+)?$/.test(t)) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function formatSeconds(s: number | null | undefined): string {
+  if (s === null || s === undefined) return "—";
+  if (s < 60) return `${s}${NBSP}s`;
+  if (s % 60 === 0) return `${s / 60}${NBSP}min`;
+  return formatMmSs(s);
+}
+
 const dtf = (opts: Intl.DateTimeFormatOptions, tz = DEFAULT_TZ) =>
   new Intl.DateTimeFormat("pl-PL", { timeZone: tz, ...opts });
 
@@ -20,6 +89,16 @@ const dtf = (opts: Intl.DateTimeFormatOptions, tz = DEFAULT_TZ) =>
 export function formatLongDay(d: Date | string, tz = DEFAULT_TZ): string {
   const s = dtf({ weekday: "long", day: "numeric", month: "long" }, tz).format(new Date(d));
   return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** „9 lis” */
+export function formatDayMonth(d: Date | string, tz = DEFAULT_TZ): string {
+  return dtf({ day: "numeric", month: "short" }, tz).format(new Date(d)).replace(/\.$/, "");
+}
+
+/** „3 cze 2026” */
+export function formatDate(d: Date | string, tz = DEFAULT_TZ): string {
+  return dtf({ day: "numeric", month: "short", year: "numeric" }, tz).format(new Date(d));
 }
 
 /** Polska odmiana: 1 trening, 2 treningi, 5 treningów */
@@ -43,4 +122,10 @@ export const POZIOM_LABEL: Record<string, string> = {
   poczatkujacy: "Początkujący",
   sredni: "Średni",
   zaawansowany: "Zaawansowany",
+};
+
+export const CEL_LABEL: Record<string, string> = {
+  sila: "Siła",
+  hipertrofia: "Hipertrofia",
+  ogolna: "Ogólna sprawność",
 };

@@ -10,3 +10,12 @@ export function searchKey(s: string): string {
     .replace(/\s+/g, " ")
     .trim();
 }
+
+export function slugify(s: string): string {
+  return (
+    searchKey(s)
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "cwiczenie"
+  );
+}

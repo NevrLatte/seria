@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Dictionaries, ExerciseDTO } from "@/lib/types";
+import type { Dictionaries, ExerciseDTO, MyPlan } from "@/lib/types";
 
 export const useCatalog = () =>
   useQuery({
@@ -26,4 +26,10 @@ export const useExercise = (key: string | null) =>
         `/api/exercises/${encodeURIComponent(key!)}`,
         signal,
       ),
+  });
+
+export const useMyPlans = () =>
+  useQuery({
+    queryKey: ["plans"],
+    queryFn: ({ signal }) => api.get<{ items: MyPlan[] }>("/api/plans", signal),
   });

@@ -16,6 +16,8 @@ interface NavItem {
 export const NAV: NavItem[] = [
   { href: "/pulpit", label: "Pulpit", icon: "home" },
   { href: "/cwiczenia", label: "Ćwiczenia", icon: "dumbbell" },
+  { href: "/gotowe-plany", label: "Gotowe plany", icon: "layout" },
+  { href: "/moje-plany", label: "Moje plany", icon: "pencil" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -116,13 +118,15 @@ function TabBar() {
   const items: NavItem[] = [
     { href: "/pulpit", label: "Pulpit", icon: "home" },
     { href: "/cwiczenia", label: "Ćwiczenia", icon: "dumbbell" },
+    { href: "/gotowe-plany", label: "Plany", icon: "layout" },
+    { href: "/moje-plany", label: "Moje", icon: "pencil" },
   ];
   return (
     <nav
       aria-label="Nawigacja dolna"
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line safe-bottom"
     >
-      <ul className="grid grid-cols-2 h-[72px] items-center max-w-[640px] mx-auto">
+      <ul className="grid grid-cols-4 h-[72px] items-center max-w-[640px] mx-auto">
         {items.map((n) => {
           const active = isActive(pathname, n.href);
           return (
@@ -199,7 +203,8 @@ function AccountMenu() {
     router.push(href);
   };
   const links: { href: string; label: string; icon: IconName }[] = [
-    { href: "/cwiczenia", label: "Baza ćwiczeń", icon: "dumbbell" },
+    { href: "/moje-plany", label: "Moje plany", icon: "pencil" },
+    { href: "/gotowe-plany", label: "Gotowe plany", icon: "layout" },
   ];
   return (
     <>

@@ -1,13 +1,16 @@
 "use client";
 
-import { Chip, ErrorState, Icon, Skeleton, cx } from "@/components/ui";
+import { useState } from "react";
+import { Button, Chip, ErrorState, Icon, Skeleton, cx } from "@/components/ui";
 import { POZIOM_LABEL } from "@/lib/format";
 import { useExercise } from "./queries";
+import { AddToPlanDialog } from "./add-to-plan";
 
 const PLACEHOLDER_HOSTS = ["youtube.com", "www.youtube.com", "youtu.be", "vimeo.com"];
 
 export function ExerciseDetail({ slug, compact = false }: { slug: string; compact?: boolean }) {
   const q = useExercise(slug);
+  const [add, setAdd] = useState(false);
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data)
     return (
@@ -93,6 +96,12 @@ export function ExerciseDetail({ slug, compact = false }: { slug: string; compac
           </ol>
         </>
       )}
+      <div className="flex gap-2.5 mt-6">
+        <Button className="flex-1" disabled={c.status !== "opublikowane"} onClick={() => setAdd(true)}>
+          Dodaj do planu
+        </Button>
+      </div>
+      <AddToPlanDialog open={add} onClose={() => setAdd(false)} exercise={c} />
     </article>
   );
 }

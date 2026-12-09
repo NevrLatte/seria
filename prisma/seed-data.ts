@@ -148,3 +148,105 @@ export const CWICZENIA: ExerciseSeed[] = [
 ];
 
 // ───────── Szablony planów ─────────
+
+export interface PlanExSeed {
+  slug: string;
+  serie: number;
+  powt?: number;
+  czas?: number;
+  kg?: number;
+  procent?: number;
+  przerwa: number;
+  tygodnie?: { tydzien: number; serie?: number; powt?: number; procent?: number; kg?: number }[];
+}
+export interface PlanSeed {
+  nazwa: string;
+  opis: string;
+  cel: "sila" | "hipertrofia" | "ogolna";
+  poziom: Poziom;
+  tygodnie: number;
+  czas: number;
+  krok?: number;
+  status?: "opublikowany" | "szkic";
+  dni: { nazwa: string; cw: PlanExSeed[] }[];
+}
+
+const e = (slug: string, serie: number, powt: number | string, przerwa: number, extra: Partial<PlanExSeed> = {}): PlanExSeed =>
+  typeof powt === "string" ? { slug, serie, czas: parseInt(powt), przerwa, ...extra } : { slug, serie, powt, przerwa, ...extra };
+
+/** Falowanie intensywności co tydzień: ciężki / średni / lekki / deload (co 4. tydzień). */
+function wave(base: number, reps: number): PlanExSeed["tygodnie"] {
+  const out: NonNullable<PlanExSeed["tygodnie"]> = [];
+  for (let t = 1; t <= 16; t++) {
+    const phase = (t - 1) % 4;
+    const block = Math.floor((t - 1) / 4) * 2.5;
+    if (phase === 0) out.push({ tydzien: t, procent: base + block, powt: reps });
+    if (phase === 1) out.push({ tydzien: t, procent: base + 5 + block, powt: Math.max(2, reps - 2) });
+    if (phase === 2) out.push({ tydzien: t, procent: base - 5 + block, powt: reps + 2 });
+    if (phase === 3) out.push({ tydzien: t, procent: 60, powt: reps, serie: 3 });
+  }
+  return out;
+}
+
+export const SZABLONY: PlanSeed[] = [
+  {
+    nazwa: "FBW dla początkujących", opis: "Całe ciało na każdym treningu. Nauka podstawowych wzorców ruchowych.", cel: "ogolna", poziom: "poczatkujacy", tygodnie: 8, czas: 50, krok: 2.5,
+    dni: [
+      { nazwa: "Dzień A", cw: [e("przysiad-ze-sztanga", 3, 8, 120), e("wyciskanie-sztangi-lezac", 3, 8, 120), e("wioslowanie-sztanga-w-opadzie", 3, 8, 90), e("plank", 3, "30", 60)] },
+      { nazwa: "Dzień B", cw: [e("martwy-ciag-rumunski", 3, 10, 120), e("wyciskanie-zolnierskie", 3, 8, 90), e("sciaganie-drazka-wyciagu", 3, 10, 90), e("wykroki-z-hantlami", 3, 10, 90)] },
+      { nazwa: "Dzień C", cw: [e("prasa-do-nog", 3, 12, 90), e("wyciskanie-hantli-na-skosie", 3, 10, 90), e("wioslowanie-hantlem-jednoracz", 3, 10, 60), e("uginanie-ramion-ze-sztanga", 2, 12, 60)] },
+    ],
+  },
+  {
+    nazwa: "Siła 5 × 5", opis: "Liniowa progresja ciężaru na podstawowych bojach. Prosty start w trening siłowy.", cel: "sila", poziom: "poczatkujacy", tygodnie: 12, czas: 60, krok: 2.5,
+    dni: [
+      { nazwa: "Dzień A", cw: [e("przysiad-ze-sztanga", 5, 5, 180), e("wyciskanie-sztangi-lezac", 5, 5, 180), e("wioslowanie-sztanga-w-opadzie", 5, 5, 150)] },
+      { nazwa: "Dzień B", cw: [e("przysiad-ze-sztanga", 5, 5, 180), e("wyciskanie-zolnierskie", 5, 5, 150), e("martwy-ciag-klasyczny", 1, 5, 180)] },
+      { nazwa: "Dzień C", cw: [e("przysiad-ze-sztanga", 5, 5, 180), e("wyciskanie-sztangi-lezac", 5, 5, 180), e("podciaganie-nachwytem", 3, 6, 120)] },
+    ],
+  },
+  {
+    nazwa: "Góra / Dół", opis: "Każda partia dwa razy w tygodniu: jeden dzień ciężki, jeden objętościowy.", cel: "hipertrofia", poziom: "sredni", tygodnie: 10, czas: 70, krok: 2.5,
+    dni: [
+      { nazwa: "Dzień A: Góra", cw: [e("wyciskanie-sztangi-lezac", 4, 6, 150), e("wioslowanie-sztanga-w-opadzie", 4, 8, 120), e("wyciskanie-zolnierskie", 3, 8, 120), e("uginanie-ramion-ze-sztanga", 3, 10, 90)] },
+      { nazwa: "Dzień B: Dół", cw: [e("przysiad-ze-sztanga", 5, 5, 180), e("martwy-ciag-rumunski", 3, 8, 150), e("wykroki-z-hantlami", 3, 10, 90), e("prasa-do-nog", 3, 12, 90), e("plank", 3, "45", 60)] },
+      { nazwa: "Dzień C: Góra", cw: [e("wyciskanie-hantli-na-skosie", 4, 10, 120), e("podciaganie-nachwytem", 4, 8, 120), e("wznosy-bokiem-z-hantlami", 4, 12, 60), e("prostowanie-ramion-na-wyciagu", 3, 12, 60)] },
+      { nazwa: "Dzień D: Dół", cw: [e("martwy-ciag-klasyczny", 4, 4, 180), e("hip-thrust-ze-sztanga", 4, 10, 120), e("prasa-do-nog", 3, 15, 90), e("plank", 3, "45", 60)] },
+    ],
+  },
+  {
+    nazwa: "Push / Pull / Legs", opis: "Pchanie, ciągnięcie, nogi — dwa razy w tygodniu. Duża objętość.", cel: "hipertrofia", poziom: "sredni", tygodnie: 12, czas: 65, krok: 2.5,
+    dni: [
+      { nazwa: "Push A", cw: [e("wyciskanie-sztangi-lezac", 4, 6, 150), e("wyciskanie-zolnierskie", 3, 8, 120), e("wyciskanie-hantli-na-skosie", 3, 10, 90), e("prostowanie-ramion-na-wyciagu", 3, 12, 60)] },
+      { nazwa: "Pull A", cw: [e("martwy-ciag-klasyczny", 3, 5, 180), e("podciaganie-nachwytem", 4, 8, 120), e("wioslowanie-sztanga-w-opadzie", 3, 8, 90), e("uginanie-ramion-ze-sztanga", 3, 10, 60)] },
+      { nazwa: "Legs A", cw: [e("przysiad-ze-sztanga", 4, 6, 180), e("martwy-ciag-rumunski", 3, 10, 120), e("prasa-do-nog", 3, 12, 90), e("wspiecia-na-palce", 4, 12, 60)] },
+      { nazwa: "Push B", cw: [e("wyciskanie-hantli-na-skosie", 4, 8, 120), e("wznosy-bokiem-z-hantlami", 4, 12, 60), e("pompki", 3, 15, 60), e("prostowanie-ramion-na-wyciagu", 3, 15, 60)] },
+      { nazwa: "Pull B", cw: [e("sciaganie-drazka-wyciagu", 4, 10, 90), e("wioslowanie-hantlem-jednoracz", 3, 10, 90), e("uginanie-ramion-z-hantlami", 3, 12, 60), e("plank", 3, "45", 60)] },
+      { nazwa: "Legs B", cw: [e("hip-thrust-ze-sztanga", 4, 10, 120), e("wykroki-z-hantlami", 3, 12, 90), e("uginanie-nog-na-maszynie", 3, 12, 60), e("wspiecia-na-palce", 3, 15, 60)] },
+    ],
+  },
+  {
+    nazwa: "Periodyzacja falowa", opis: "Zmienna intensywność w tygodniu, ciężary liczone od Twojego 1RM.", cel: "sila", poziom: "zaawansowany", tygodnie: 16, czas: 75,
+    dni: [
+      { nazwa: "Dzień A: Przysiad", cw: [e("przysiad-ze-sztanga", 4, 6, 180, { procent: 75, tygodnie: wave(75, 6) }), e("martwy-ciag-rumunski", 3, 8, 120), e("plank", 3, "45", 60)] },
+      { nazwa: "Dzień B: Wyciskanie", cw: [e("wyciskanie-sztangi-lezac", 4, 6, 180, { procent: 75, tygodnie: wave(75, 6) }), e("wioslowanie-sztanga-w-opadzie", 4, 8, 120), e("prostowanie-ramion-na-wyciagu", 3, 12, 60)] },
+      { nazwa: "Dzień C: Martwy ciąg", cw: [e("martwy-ciag-klasyczny", 4, 5, 180, { procent: 75, tygodnie: wave(75, 5) }), e("hip-thrust-ze-sztanga", 3, 10, 120), e("podciaganie-nachwytem", 3, 8, 120)] },
+      { nazwa: "Dzień D: Barki", cw: [e("wyciskanie-zolnierskie", 4, 8, 150, { procent: 70, tygodnie: wave(70, 8) }), e("wznosy-bokiem-z-hantlami", 3, 12, 60), e("uginanie-ramion-ze-sztanga", 3, 10, 60)] },
+    ],
+  },
+  {
+    nazwa: "Hantle w domu", opis: "Wystarczy para hantli i ławka. Dobry plan na start lub wyjazd.", cel: "ogolna", poziom: "poczatkujacy", tygodnie: 6, czas: 40, krok: 2,
+    dni: [
+      { nazwa: "Dzień A", cw: [e("przysiad-goblet", 3, 12, 90), e("wyciskanie-hantli-na-skosie", 3, 10, 90), e("wioslowanie-hantlem-jednoracz", 3, 10, 60), e("plank", 3, "30", 45)] },
+      { nazwa: "Dzień B", cw: [e("martwy-ciag-rumunski-z-hantlami", 3, 12, 90), e("pompki", 3, 12, 60), e("wznosy-bokiem-z-hantlami", 3, 12, 60), e("uginanie-ramion-z-hantlami", 3, 12, 60)] },
+      { nazwa: "Dzień C", cw: [e("wykroki-z-hantlami", 3, 10, 90), e("wyciskanie-hantli-na-skosie", 3, 12, 90), e("wioslowanie-hantlem-jednoracz", 3, 12, 60), e("plank", 3, "45", 45)] },
+    ],
+  },
+  {
+    nazwa: "Full body 2× w tygodniu", opis: "Robocza propozycja planu dla osób z małą ilością czasu (szkic do akceptacji).", cel: "ogolna", poziom: "poczatkujacy", tygodnie: 8, czas: 55, status: "szkic",
+    dni: [
+      { nazwa: "Dzień A", cw: [e("przysiad-goblet", 3, 10, 90), e("pompki", 3, 10, 60), e("sciaganie-drazka-wyciagu", 3, 10, 90)] },
+      { nazwa: "Dzień B", cw: [e("martwy-ciag-rumunski-z-hantlami", 3, 10, 90), e("wyciskanie-hantli-na-skosie", 3, 10, 90), e("plank", 3, "30", 45)] },
+    ],
+  },
+];
