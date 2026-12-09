@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { searchKey } from "@/lib/text";
 import { notFound } from "./errors";
+import { num } from "./http";
 
 const exerciseInclude = {
   sprzet: true,
@@ -122,4 +123,54 @@ export async function getExerciseForUser(userId: string, isAdmin: boolean, idOrS
       })) > 0);
   if (!visible) throw notFound("Nie znaleziono ćwiczenia");
   return serializeExercise(c);
+}
+
+/** Rekordy i ostatnie wyniki użytkownika dla ćwiczenia (panel szczegółów). */
+export async function exerciseUserStats(userId: string, exerciseId: string) {
+  const recs = await prisma.rekord.findMany({
+    where: { uzytkownik_id: userId, cwiczenie_id: exerciseId },
+    include: { seria: true },
+    orderBy: { wartosc: "desc" },
+  });
+  const best = (typ: string) => recs.find((r) => r.typ === typ);
+  const b1 = best("jeden_rm");
+  const be = best("e1rm");
+  const bp = best("max_powtorzen");
+  const bc = best("max_czas");
+  const last = await prisma.cwiczenieTreningu.findFirst({
+    where: { cwiczenie_id: exerciseId, trening: { uzytkownik_id: userId, status: "ukonczony" } },
+    orderBy: { trening: { rozpoczeto: "desc" } },
+    include: { serie: { orderBy: { numer: "asc" } }, trening: true },
+  });
+  const ser = (r: (typeof recs)[number] | undefined) =>
+    r
+      ? {
+          wartosc: num(r.wartosc)!,
+          ciezar_kg: num(r.seria.ciezar_kg),
+          powtorzenia: r.seria.powtorzenia,
+          czas_s: r.seria.czas_s,
+          ustanowiono: r.ustanowiono.toISOString(),
+        }
+      : null;
+  return {
+    rekord_1rm: ser(b1),
+    rekord_e1rm: ser(be),
+    rekord_powtorzen: ser(bp),
+    rekord_czasu: ser(bc),
+    ostatni_trening: last
+      ? {
+          trening_id: last.trening_id,
+          data: last.trening.rozpoczeto.toISOString(),
+          serie: last.serie
+            .filter((s) => s.wykonano)
+            .map((s) => ({
+              numer: s.numer,
+              typ: s.typ,
+              ciezar_kg: num(s.ciezar_kg),
+              powtorzenia: s.powtorzenia,
+              czas_s: s.czas_s,
+            })),
+        }
+      : null,
+  };
 }

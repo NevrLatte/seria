@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Chip, ErrorState, Icon, Skeleton, cx } from "@/components/ui";
-import { POZIOM_LABEL } from "@/lib/format";
+import { formatDayMonthLong, formatLoad, formatNumber, formatSeconds, POZIOM_LABEL } from "@/lib/format";
 import { useExercise } from "./queries";
 import { AddToPlanDialog } from "./add-to-plan";
 
@@ -20,9 +20,21 @@ export function ExerciseDetail({ slug, compact = false }: { slug: string; compac
         <Skeleton className="h-24" />
       </div>
     );
-  const { cwiczenie: c } = q.data;
+  const { cwiczenie: c, statystyki: st } = q.data;
   const main = c.partie.filter((p) => p.rola === "glowna").map((p) => p.nazwa);
   const aux = c.partie.filter((p) => p.rola === "pomocnicza").map((p) => p.nazwa);
+  const rec = st.rekord_e1rm ?? st.rekord_1rm;
+  let recText: React.ReactNode = null;
+  if (c.typ_pomiaru === "czas" && st.rekord_czasu) recText = formatSeconds(st.rekord_czasu.czas_s);
+  else if (c.typ_pomiaru === "powtorzenia" && st.rekord_powtorzen)
+    recText = `${st.rekord_powtorzen.powtorzenia} powt.`;
+  else if (rec)
+    recText = (
+      <>
+        {formatLoad(rec.ciezar_kg, c.tryb_obciazenia)}{" "}
+        <span className="text-[20px]">× {rec.powtorzenia}</span>
+      </>
+    );
   const isVideo = c.media_url && PLACEHOLDER_HOSTS.some((h) => c.media_url!.includes(h));
   return (
     <article aria-labelledby="cw-tytul">
@@ -96,7 +108,38 @@ export function ExerciseDetail({ slug, compact = false }: { slug: string; compac
           </ol>
         </>
       )}
-      <div className="flex gap-2.5 mt-6">
+      <div className="mt-6 rounded-[14px] bg-orange-soft px-4 py-3 flex items-end justify-between gap-3">
+        <div>
+          <p className="text-[11px] text-orange/80">Twój rekord</p>
+          <p className="num text-[30px] text-orange leading-tight">
+            {recText ?? (
+              <span className="text-[16px] font-sans font-medium">Jeszcze brak – zrób pierwszą serię</span>
+            )}
+          </p>
+          {st.rekord_1rm && c.typ_pomiaru === "ciezar_powtorzenia" && (
+            <p className="text-[12px] text-orange/80">
+              1RM: {formatLoad(st.rekord_1rm.wartosc, c.tryb_obciazenia)} · e1RM:{" "}
+              {st.rekord_e1rm ? formatNumber(st.rekord_e1rm.wartosc, 1) + " kg" : "—"}
+            </p>
+          )}
+        </div>
+      </div>
+      {st.ostatni_trening && (
+        <p className="text-muted text-[13px] mt-3">
+          Ostatnio {formatDayMonthLong(st.ostatni_trening.data)}:{" "}
+          {st.ostatni_trening.serie
+            .filter((s) => s.typ === "robocza")
+            .map((s) =>
+              c.typ_pomiaru === "czas"
+                ? formatSeconds(s.czas_s)
+                : c.typ_pomiaru === "powtorzenia"
+                  ? `${s.powtorzenia}`
+                  : `${formatNumber(s.ciezar_kg ?? 0)}×${s.powtorzenia}`,
+            )
+            .join(", ")}
+        </p>
+      )}
+      <div className="flex gap-2.5 mt-5">
         <Button className="flex-1" disabled={c.status !== "opublikowane"} onClick={() => setAdd(true)}>
           Dodaj do planu
         </Button>

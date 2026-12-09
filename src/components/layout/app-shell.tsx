@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { Avatar, Button, Icon, Logo, Modal, Spinner, cx, type IconName } from "@/components/ui";
-import { isPublicPath, useSession } from "@/components/providers/session";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Avatar, Banner, Button, Icon, Logo, Modal, Spinner, cx, type IconName } from "@/components/ui";
+import { isPublicPath, useOnline, useSession } from "@/components/providers/session";
+import { getSyncState, subscribeSync, syncNow, type SyncState } from "@/lib/offline/sync";
+import { formatTime, plural } from "@/lib/format";
 
 interface NavItem {
   href: string;
@@ -15,6 +17,7 @@ interface NavItem {
 
 export const NAV: NavItem[] = [
   { href: "/pulpit", label: "Pulpit", icon: "home" },
+  { href: "/trening", label: "Trening", icon: "play" },
   { href: "/cwiczenia", label: "Ćwiczenia", icon: "dumbbell" },
   { href: "/gotowe-plany", label: "Gotowe plany", icon: "layout" },
   { href: "/moje-plany", label: "Moje plany", icon: "pencil" },
@@ -22,6 +25,10 @@ export const NAV: NavItem[] = [
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(href + "/");
+}
+
+export function useSyncState(): SyncState {
+  return useSyncExternalStore(subscribeSync, getSyncState, getSyncState);
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -47,6 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         id="tresc"
         className="px-4 pt-6 pb-[104px] sm:px-6 lg:px-10 lg:pt-10 lg:pb-14 max-w-[1240px] safe-top"
       >
+        <SessionBanner />
         {children}
       </main>
       <TabBar />
@@ -92,13 +100,14 @@ function Sidebar({ onLogout }: { onLogout: () => void }) {
                 active ? "bg-lime text-lime-ink font-semibold" : "text-ink/90 hover:bg-raised",
               )}
             >
-              <Icon name={n.icon} size={19} />
+              <Icon name={n.icon === "play" ? "play-fill" : n.icon} size={19} />
               {n.label}
             </Link>
           );
         })}
       </nav>
       <div className="mt-auto flex flex-col gap-2">
+        <SyncIndicator variant="sidebar" />
         <div className="flex items-center gap-3 rounded-[12px] bg-card px-3 py-3">
           <Avatar name={user?.nazwa_wyswietlana ?? "?"} size={36} className="shrink-0" />
           <div className="min-w-0 flex-1">
@@ -118,6 +127,7 @@ function TabBar() {
   const items: NavItem[] = [
     { href: "/pulpit", label: "Pulpit", icon: "home" },
     { href: "/cwiczenia", label: "Ćwiczenia", icon: "dumbbell" },
+    { href: "/trening", label: "Trening", icon: "play-fill" },
     { href: "/gotowe-plany", label: "Plany", icon: "layout" },
     { href: "/moje-plany", label: "Moje", icon: "pencil" },
   ];
@@ -126,9 +136,22 @@ function TabBar() {
       aria-label="Nawigacja dolna"
       className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur border-t border-line safe-bottom"
     >
-      <ul className="grid grid-cols-4 h-[72px] items-center max-w-[640px] mx-auto">
+      <ul className="grid grid-cols-5 h-[72px] items-center max-w-[640px] mx-auto">
         {items.map((n) => {
           const active = isActive(pathname, n.href);
+          if (n.href === "/trening")
+            return (
+              <li key={n.href} className="flex justify-center">
+                <Link
+                  href={n.href}
+                  aria-label="Trening – rozpocznij lub kontynuuj"
+                  aria-current={active ? "page" : undefined}
+                  className="w-[60px] h-[56px] rounded-[16px] bg-lime text-lime-ink inline-flex items-center justify-center shadow-[0_6px_20px_rgba(200,242,90,0.18)] active:scale-95 transition-transform"
+                >
+                  <Icon name="play-fill" size={26} />
+                </Link>
+              </li>
+            );
           return (
             <li key={n.href}>
               <Link
@@ -184,6 +207,7 @@ export function AppHeader({
         <div className="flex items-center gap-2.5 shrink-0">
           {actions && <div className="hidden sm:flex flex-wrap gap-2.5 justify-end">{actions}</div>}
           <div className="lg:hidden flex items-center gap-2">
+            <SyncIndicator variant="compact" />
             <AccountMenu />
           </div>
         </div>
@@ -252,6 +276,167 @@ function AccountMenu() {
   );
 }
 
+export function SyncIndicator({ variant }: { variant: "sidebar" | "compact" }) {
+  const s = useSyncState();
+  const online = useOnline();
+  const [open, setOpen] = useState(false);
+  const offline = !online || s.status === "offline";
+  let icon: IconName = "cloud-check";
+  let label = "Zsynchronizowano";
+  let tone = "text-muted";
+  if (s.status === "syncing") {
+    icon = "refresh";
+    label = "Synchronizacja…";
+  } else if (s.status === "conflict") {
+    icon = "alert";
+    label = "Wymaga decyzji";
+    tone = "text-orange";
+  } else if (s.status === "auth") {
+    icon = "alert";
+    label = "Zaloguj się ponownie";
+    tone = "text-orange";
+  } else if (offline) {
+    icon = "wifi-off";
+    label = s.pending
+      ? `Offline · ${s.pending} ${plural(s.pending, "zmiana", "zmiany", "zmian")}`
+      : "Offline";
+    tone = "text-orange";
+  } else if (s.status === "error") {
+    icon = "alert";
+    label = "Błąd synchronizacji";
+    tone = "text-red";
+  } else if (s.pending > 0) {
+    icon = "cloud";
+    label = `Do wysłania: ${s.pending}`;
+  }
+  const quiet = variant === "compact" && icon === "cloud-check" && !offline;
+  if (quiet) return null;
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`Stan synchronizacji: ${label}`}
+        className={cx(
+          "inline-flex items-center gap-2 rounded-full transition-colors hover:bg-raised",
+          variant === "sidebar"
+            ? "px-3 h-9 text-[13px] self-start"
+            : "w-10 h-10 justify-center bg-card border border-line",
+          tone,
+        )}
+      >
+        <Icon
+          name={icon}
+          size={variant === "sidebar" ? 16 : 18}
+          className={s.status === "syncing" ? "animate-spin" : undefined}
+        />
+        {variant === "sidebar" && <span>{label}</span>}
+      </button>
+      <SyncDialog open={open} onClose={() => setOpen(false)} label={label} offline={offline} />
+    </>
+  );
+}
+
+function SyncDialog({
+  open,
+  onClose,
+  label,
+  offline,
+}: {
+  open: boolean;
+  onClose: () => void;
+  label: string;
+  offline: boolean;
+}) {
+  const s = useSyncState();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open={open} onClose={onClose} title="Synchronizacja">
+      <dl className="grid grid-cols-2 gap-y-3 text-[14px] mb-5">
+        <dt className="text-muted">Stan</dt>
+        <dd className="text-right font-medium">{label}</dd>
+        <dt className="text-muted">Zmiany do wysłania</dt>
+        <dd className="text-right font-medium">{s.pending}</dd>
+        <dt className="text-muted">Ostatnia synchronizacja</dt>
+        <dd className="text-right font-medium">{s.lastSync ? formatTime(new Date(s.lastSync)) : "—"}</dd>
+      </dl>
+      {s.message && (
+        <div className="mb-4">
+          <Banner tone="orange" icon="alert">
+            {s.message}
+          </Banner>
+        </div>
+      )}
+      <p className="text-muted text-[13px] mb-5">
+        Zmiany z treningu zapisują się najpierw na tym urządzeniu, a potem automatycznie trafiają na serwer –
+        po odzyskaniu sieci, po powrocie do aplikacji i po każdej zmianie.
+      </p>
+      <div className="flex flex-wrap gap-2.5 justify-end">
+        {s.status === "conflict" && (
+          <Link
+            href="/trening"
+            onClick={onClose}
+            className="inline-flex items-center h-11 px-4 rounded-[12px] border border-line-strong font-semibold"
+          >
+            Rozwiąż konflikt
+          </Link>
+        )}
+        {s.status === "auth" && (
+          <Link
+            href="/logowanie?next=/trening"
+            onClick={onClose}
+            className="inline-flex items-center h-11 px-4 rounded-[12px] border border-line-strong font-semibold"
+          >
+            Zaloguj się
+          </Link>
+        )}
+        <Button
+          icon="refresh"
+          loading={busy}
+          disabled={offline}
+          onClick={async () => {
+            setBusy(true);
+            await syncNow();
+            setBusy(false);
+          }}
+        >
+          Synchronizuj teraz
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function SessionBanner() {
+  const { state } = useSession();
+  if (state === "offline")
+    return (
+      <div className="mb-5">
+        <Banner tone="orange" icon="wifi-off">
+          Jesteś offline. Możesz prowadzić trening – zmiany wyślemy po odzyskaniu połączenia. Pozostałe dane
+          pochodzą z pamięci urządzenia.
+        </Banner>
+      </div>
+    );
+  if (state === "expired")
+    return (
+      <div className="mb-5">
+        <Banner
+          tone="orange"
+          icon="alert"
+          action={
+            <Link href="/logowanie?next=/trening" className="font-semibold underline whitespace-nowrap">
+              Zaloguj się
+            </Link>
+          }
+        >
+          Sesja wygasła. Zapisane na tym urządzeniu zmiany czekają – zaloguj się ponownie, aby je wysłać.
+        </Banner>
+      </div>
+    );
+  return null;
+}
+
 function OfflineNoUser() {
   return (
     <div className="min-h-dvh flex items-center justify-center p-6">
@@ -262,7 +447,8 @@ function OfflineNoUser() {
         </span>
         <h1 className="text-[20px] font-semibold mb-2">Brak połączenia</h1>
         <p className="text-muted">
-          SERIA potrzebuje połączenia z internetem. Sprawdź sieć i spróbuj ponownie.
+          Pierwsze logowanie na tym urządzeniu wymaga internetu. Po zalogowaniu aplikacja działa także
+          offline.
         </p>
         <Button className="mt-6" icon="refresh" onClick={() => location.reload()}>
           Spróbuj ponownie
@@ -275,22 +461,58 @@ function OfflineNoUser() {
 function LogoutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { logout } = useSession();
   const [busy, setBusy] = useState(false);
-  const run = async () => {
+  const [pending, setPending] = useState<number | null>(null);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setPending(null);
+      setOffline(false);
+    }
+  }, [open]);
+  const run = async (force: boolean) => {
     setBusy(true);
-    await logout();
+    const r = await logout({ force });
     setBusy(false);
-    onClose();
+    if (r.ok) onClose();
+    else if (r.offline) setOffline(true);
+    else if (r.pending) setPending(r.pending);
   };
   return (
-    <Modal open={open} onClose={onClose} title="Wylogować się?">
-      <p className="text-muted text-[14px]">Sesja na tym urządzeniu zostanie zakończona.</p>
+    <Modal open={open} onClose={onClose} title={pending ? "Niewysłane zmiany" : "Wylogować się?"}>
+      {offline ? (
+        <Banner tone="orange" icon="wifi-off">
+          Jesteś offline. Wylogowanie wymaga połączenia, aby unieważnić sesję na serwerze. Spróbuj ponownie po
+          odzyskaniu sieci.
+        </Banner>
+      ) : pending ? (
+        <div className="space-y-3 text-[14px]">
+          <Banner tone="orange" icon="alert">
+            Na tym urządzeniu jest {pending}{" "}
+            {plural(pending, "niewysłana zmiana", "niewysłane zmiany", "niewysłanych zmian")} z treningu.
+          </Banner>
+          <p className="text-muted">
+            Wylogowanie usunie dane konta z tego urządzenia (w tym niewysłane zmiany). Najlepiej poczekaj na
+            połączenie i synchronizację albo rozwiąż konflikt na ekranie treningu.
+          </p>
+        </div>
+      ) : (
+        <p className="text-muted text-[14px]">
+          Najpierw wyślemy zaległe zmiany, a potem usuniemy dane konta z pamięci tego urządzenia.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2.5 justify-end mt-6">
         <Button variant="secondary" onClick={onClose}>
           Anuluj
         </Button>
-        <Button loading={busy} onClick={run} icon="logout">
-          Wyloguj
-        </Button>
+        {pending ? (
+          <Button variant="danger" loading={busy} onClick={() => run(true)}>
+            Wyloguj i usuń zmiany
+          </Button>
+        ) : (
+          <Button loading={busy} onClick={() => run(false)} icon="logout">
+            Wyloguj
+          </Button>
+        )}
       </div>
     </Modal>
   );

@@ -5,14 +5,18 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, ConfirmDialog, IconButton, useToast } from "@/components/ui";
 import { ApiClientError, api, downloadFile, errorMessage } from "@/lib/api";
+import { refreshPackage } from "@/lib/offline/sync";
+import { useUser } from "@/components/providers/session";
 import type { MyPlan, PlanDTO } from "@/lib/types";
 
 function useInvalidate() {
   const qc = useQueryClient();
+  const user = useUser();
   return () => {
     void qc.invalidateQueries({ queryKey: ["plans"] });
     void qc.invalidateQueries({ queryKey: ["plan"] });
     void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    void refreshPackage(user.id);
   };
 }
 

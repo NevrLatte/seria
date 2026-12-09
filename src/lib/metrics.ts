@@ -11,6 +11,7 @@
 export type TypPomiaru = "ciezar_powtorzenia" | "powtorzenia" | "czas";
 export type TypSerii = "rozgrzewkowa" | "robocza";
 export type TrybObciazenia = "calkowity" | "para" | "masa_ciala";
+export type TypRekordu = "jeden_rm" | "e1rm" | "max_powtorzen" | "max_czas";
 
 export interface SetLike {
   id?: string;
@@ -22,14 +23,157 @@ export interface SetLike {
   numer?: number;
 }
 
+/** Zakres powtórzeń, dla którego liczymy szacowany 1RM (Epley). Udokumentowane w docs/architecture.md. */
+export const E1RM_MIN_REPS = 1;
+export const E1RM_MAX_REPS = 10;
+
+const EPS = 1e-6;
+
+export function isDone(s: Pick<SetLike, "wykonano">): boolean {
+  return s.wykonano !== null && s.wykonano !== undefined;
+}
+
+export function isFiniteNumber(n: unknown): n is number {
+  return typeof n === "number" && Number.isFinite(n);
+}
+
+/** Objętość jednej serii w kg (ciężar zewnętrzny × powtórzenia). Rozgrzewki wliczane (podpis „wszystkie serie”). */
+export function setVolume(s: SetLike, typPomiaru: TypPomiaru): number {
+  if (!isDone(s) || typPomiaru !== "ciezar_powtorzenia") return 0;
+  if (!isFiniteNumber(s.ciezar_kg) || !isFiniteNumber(s.powtorzenia)) return 0;
+  if (s.ciezar_kg <= 0 || s.powtorzenia <= 0) return 0;
+  return round(s.ciezar_kg * s.powtorzenia, 4);
+}
+
+export function exerciseVolume(sets: SetLike[], typPomiaru: TypPomiaru): number {
+  return round(
+    sets.reduce((acc, s) => acc + setVolume(s, typPomiaru), 0),
+    4,
+  );
+}
+
 export interface ExerciseWithSets {
   typ_pomiaru: TypPomiaru;
   serie: SetLike[];
 }
 
+export function workoutVolume(exercises: ExerciseWithSets[]): number {
+  return round(
+    exercises.reduce((acc, e) => acc + exerciseVolume(e.serie, e.typ_pomiaru), 0),
+    4,
+  );
+}
+
+/** Wszystkie wykonane serie (rozgrzewkowe + robocze) – kolumna „Serie” w historii. */
+export function doneSetsCount(exercises: ExerciseWithSets[]): number {
+  return exercises.reduce((acc, e) => acc + e.serie.filter(isDone).length, 0);
+}
+
+/** Wykonane serie robocze. */
+export function doneWorkingSetsCount(exercises: ExerciseWithSets[]): number {
+  return exercises.reduce(
+    (acc, e) => acc + e.serie.filter((s) => isDone(s) && s.typ === "robocza").length,
+    0,
+  );
+}
+
 /** Planowane serie robocze (wszystkie serie robocze w treningu, wykonane lub nie). */
 export function plannedWorkingSetsCount(exercises: ExerciseWithSets[]): number {
   return exercises.reduce((acc, e) => acc + e.serie.filter((s) => s.typ === "robocza").length, 0);
+}
+
+/** Czas treningu w ms: zakonczono − rozpoczeto lub teraz − rozpoczeto. */
+export function workoutDurationMs(
+  rozpoczeto: string | Date,
+  zakonczono: string | Date | null,
+  now = Date.now(),
+): number {
+  const start = new Date(rozpoczeto).getTime();
+  const end = zakonczono ? new Date(zakonczono).getTime() : now;
+  return Math.max(0, end - start);
+}
+
+/** Wzór Epleya: ciężar × (1 + powtórzenia/30); przy 1 powtórzeniu zwraca ciężar. */
+export function epley(weight: number, reps: number): number {
+  if (reps === 1) return weight;
+  return weight * (1 + reps / 30);
+}
+
+/** Szacowany 1RM z serii lub null, jeśli seria się nie kwalifikuje. */
+export function setE1rm(s: SetLike, typPomiaru: TypPomiaru): number | null {
+  if (typPomiaru !== "ciezar_powtorzenia" || !isDone(s) || s.typ !== "robocza") return null;
+  if (!isFiniteNumber(s.ciezar_kg) || !isFiniteNumber(s.powtorzenia)) return null;
+  if (s.ciezar_kg <= 0) return null;
+  if (s.powtorzenia < E1RM_MIN_REPS || s.powtorzenia > E1RM_MAX_REPS) return null;
+  return epley(s.ciezar_kg, s.powtorzenia);
+}
+
+/** Rzeczywisty 1RM: seria robocza z dokładnie 1 powtórzeniem. */
+export function setTrue1rm(s: SetLike, typPomiaru: TypPomiaru): number | null {
+  if (typPomiaru !== "ciezar_powtorzenia" || !isDone(s) || s.typ !== "robocza") return null;
+  if (!isFiniteNumber(s.ciezar_kg) || s.ciezar_kg <= 0 || s.powtorzenia !== 1) return null;
+  return s.ciezar_kg;
+}
+
+/** Wartości kandydujące do rekordów osobistych z jednej serii. */
+export function recordCandidates(s: SetLike, typPomiaru: TypPomiaru): Partial<Record<TypRekordu, number>> {
+  const out: Partial<Record<TypRekordu, number>> = {};
+  if (!isDone(s) || s.typ !== "robocza") return out;
+  if (typPomiaru === "ciezar_powtorzenia") {
+    const one = setTrue1rm(s, typPomiaru);
+    if (one !== null) out.jeden_rm = one;
+    const e = setE1rm(s, typPomiaru);
+    if (e !== null) out.e1rm = e;
+  } else if (typPomiaru === "powtorzenia") {
+    if (isFiniteNumber(s.powtorzenia) && s.powtorzenia > 0) out.max_powtorzen = s.powtorzenia;
+  } else if (typPomiaru === "czas") {
+    if (isFiniteNumber(s.czas_s) && s.czas_s > 0) out.max_czas = s.czas_s;
+  }
+  return out;
+}
+
+export interface ChronoSet extends SetLike {
+  id: string;
+  /** moment, od którego liczy się kolejność (wykonano serii lub zakończenie treningu) */
+  at: string | Date;
+  numer: number;
+}
+
+export interface RecordEvent {
+  seria_id: string;
+  typ: TypRekordu;
+  wartosc: number;
+  ustanowiono: Date;
+}
+
+/** Deterministyczne sortowanie serii chronologicznie (data, numer, id). */
+export function chronoCompare(a: ChronoSet, b: ChronoSet): number {
+  const ta = new Date(a.at).getTime();
+  const tb = new Date(b.at).getTime();
+  if (ta !== tb) return ta - tb;
+  if (a.numer !== b.numer) return a.numer - b.numer;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
+/**
+ * Odtwarza chronologicznie zdarzenia rekordów dla jednego ćwiczenia jednego użytkownika.
+ * Pierwszy ważny wynik jest rekordem; kolejny tylko gdy ŚCIŚLE większy od dotychczasowego.
+ */
+export function replayRecords(sets: ChronoSet[], typPomiaru: TypPomiaru): RecordEvent[] {
+  const sorted = [...sets].sort(chronoCompare);
+  const best: Partial<Record<TypRekordu, number>> = {};
+  const events: RecordEvent[] = [];
+  for (const s of sorted) {
+    const cands = recordCandidates(s, typPomiaru);
+    for (const [typ, val] of Object.entries(cands) as [TypRekordu, number][]) {
+      const prev = best[typ];
+      if (prev === undefined || val > prev + EPS) {
+        best[typ] = val;
+        events.push({ seria_id: s.id, typ, wartosc: round(val, 4), ustanowiono: new Date(s.at) });
+      }
+    }
+  }
+  return events;
 }
 
 /** Zaokrąglenie do praktycznego kroku obciążenia (np. 2,5 kg). */
@@ -144,4 +288,29 @@ export function resolveTarget(
 
 function formatPercent(p: number): string {
   return `${String(round(p, 1)).replace(".", ",")}%`;
+}
+
+/**
+ * Czy ćwiczenie spełniło cel do progresji liniowej:
+ * wszystkie planowane serie robocze wykonane z co najmniej docelowymi powtórzeniami i ciężarem.
+ * Rozgrzewki ignorowane; dodatkowe serie nie zastępują planowanych (liczy się `cel_serie` pierwszych serii roboczych).
+ */
+export function meetsProgressionGoal(
+  sets: SetLike[],
+  target: { cel_serie: number | null; cel_powtorzenia: number | null; cel_ciezar_kg: number | null },
+): boolean {
+  if (!target.cel_serie || !target.cel_powtorzenia || target.cel_ciezar_kg === null) return false;
+  const working = sets
+    .filter((s) => s.typ === "robocza")
+    .sort((a, b) => (a.numer ?? 0) - (b.numer ?? 0))
+    .slice(0, target.cel_serie);
+  if (working.length < target.cel_serie) return false;
+  return working.every(
+    (s) =>
+      isDone(s) &&
+      isFiniteNumber(s.powtorzenia) &&
+      s.powtorzenia >= (target.cel_powtorzenia ?? 0) &&
+      isFiniteNumber(s.ciezar_kg) &&
+      s.ciezar_kg + EPS >= (target.cel_ciezar_kg ?? 0),
+  );
 }

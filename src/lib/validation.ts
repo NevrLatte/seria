@@ -65,8 +65,11 @@ export const resetSchema = z
   .object({ token: z.string().min(20).max(200), haslo: passwordSchema, haslo2: z.string() })
   .refine((d) => d.haslo === d.haslo2, { message: "Hasła nie są takie same", path: ["haslo2"] });
 
+// ───────── Słowniki / ćwiczenia ─────────
+export const typPomiaru = z.enum(["ciezar_powtorzenia", "powtorzenia", "czas"]);
 export const poziom = z.enum(["poczatkujacy", "sredni", "zaawansowany"]);
 export const celPlanu = z.enum(["sila", "hipertrofia", "ogolna"]);
+export const trybObciazenia = z.enum(["calkowity", "para", "masa_ciala"]);
 
 // ───────── Plany ─────────
 export const weekOverrideSchema = z.object({
@@ -126,4 +129,107 @@ export const addToPlanSchema = z.object({
   docelowy_ciezar_kg: nullableDecimal({ min: 0, max: 1000 }),
   docelowy_czas_s: nullableInt(1, 7200, "Czas"),
   przerwa_s: int(0, 1800, "Przerwa"),
+});
+
+// ───────── Trening / synchronizacja ─────────
+const iso = z.iso.datetime({ offset: true, message: "Niepoprawna data" });
+export const typSerii = z.enum(["rozgrzewkowa", "robocza"]);
+
+export const setValuesSchema = z.object({
+  typ: typSerii.optional(),
+  ciezar_kg: nullableDecimal({ min: 0, max: 1000 }).optional(),
+  powtorzenia: nullableInt(0, 500, "Powtórzenia").optional(),
+  czas_s: nullableInt(1, 7200, "Czas").optional(),
+  rpe: z
+    .preprocess(
+      (v) => (v === "" || v === undefined ? null : v),
+      decimal({ min: 1, max: 10, msg: "RPE w zakresie 1–10" })
+        .refine((n) => Number.isInteger(n * 2), "RPE w krokach co 0,5")
+        .nullable(),
+    )
+    .optional(),
+  wykonano: iso.nullable().optional(),
+});
+
+export const newSetSchema = z.object({
+  id: uuid,
+  numer: int(1, 50, "Numer serii"),
+  typ: typSerii,
+  ciezar_kg: nullableDecimal({ min: 0, max: 1000 }),
+  powtorzenia: nullableInt(0, 500, "Powtórzenia"),
+  czas_s: nullableInt(1, 7200, "Czas"),
+  rpe: nullableDecimal({ min: 1, max: 10 }).optional(),
+  wykonano: iso.nullable().optional(),
+});
+
+export const snapshotSchema = z.object({
+  nazwa_cwiczenia: z.string().max(80),
+  typ_pomiaru: typPomiaru,
+  tryb_obciazenia: trybObciazenia,
+  cel_serie: nullableInt(0, 20),
+  cel_powtorzenia: nullableInt(1, 100),
+  cel_czas_s: nullableInt(1, 7200),
+  cel_ciezar_kg: nullableDecimal({ min: 0, max: 1000 }),
+  cel_procent_1rm: nullableDecimal({ gt: 0, max: 120 }),
+  cel_przerwa_s: nullableInt(0, 1800),
+  podstawa_ciezaru: z.string().max(120).nullable(),
+});
+
+export const newWorkoutExerciseSchema = z.object({
+  id: uuid,
+  cwiczenie_id: uuid,
+  cwiczenie_planu_id: uuid.nullable(),
+  kolejnosc: int(1, 60, "Kolejność"),
+  notatka: z.string().max(1000).nullable().optional(),
+  migawka: snapshotSchema,
+  serie: z.array(newSetSchema).max(30),
+});
+
+const m = <T extends string, D extends z.ZodType>(typ: T, dane: D) =>
+  z.object({
+    client_mutation_id: uuid,
+    typ: z.literal(typ),
+    czas: iso,
+    baza_wersja: z.number().int().nullable().optional(),
+    dane,
+  });
+
+export const mutationSchema = z.discriminatedUnion("typ", [
+  m(
+    "trening.start",
+    z.object({
+      id: uuid,
+      tytul: z.string().trim().min(1).max(80),
+      realizacja_id: uuid.nullable(),
+      dzien_planu_id: uuid.nullable(),
+      rozpoczeto: iso,
+      notatki: z.string().max(2000).nullable().optional(),
+      cwiczenia: z.array(newWorkoutExerciseSchema).max(40),
+    }),
+  ),
+  m(
+    "trening.aktualizuj",
+    z.object({
+      id: uuid,
+      tytul: z.string().trim().min(1).max(80).optional(),
+      notatki: z.string().max(2000).nullable().optional(),
+    }),
+  ),
+  m("trening.zakoncz", z.object({ id: uuid, zakonczono: iso })),
+  m("trening.przerwij", z.object({ id: uuid, zakonczono: iso })),
+  m("trening.anuluj", z.object({ id: uuid })),
+  m("cwiczenie.dodaj", newWorkoutExerciseSchema.extend({ trening_id: uuid })),
+  m("cwiczenie.usun", z.object({ id: uuid })),
+  m("cwiczenie.kolejnosc", z.object({ trening_id: uuid, kolejnosc: z.array(uuid).min(1).max(60) })),
+  m("cwiczenie.notatka", z.object({ id: uuid, notatka: z.string().max(1000).nullable() })),
+  m("seria.dodaj", newSetSchema.extend({ cwiczenie_treningu_id: uuid })),
+  m("seria.zmien", setValuesSchema.extend({ id: uuid })),
+  m("seria.usun", z.object({ id: uuid })),
+]);
+export type Mutation = z.infer<typeof mutationSchema>;
+export type MutationType = Mutation["typ"];
+
+export const syncRequestSchema = z.object({
+  wersja_protokolu: z.literal(1),
+  mutacje: z.array(z.unknown()).min(1).max(50),
 });

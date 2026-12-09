@@ -22,6 +22,8 @@ import { PlanEditor } from "@/features/plans/editor";
 import { ActivationButton, PlanIconActions } from "@/features/plans/plan-actions";
 import { api } from "@/lib/api";
 import { formatDayMonth } from "@/lib/format";
+import { refreshPackage } from "@/lib/offline/sync";
+import { useUser } from "@/components/providers/session";
 import type { MyPlan, PlanDTO } from "@/lib/types";
 
 export function planLine(p: MyPlan) {
@@ -187,6 +189,7 @@ export function PlanEditorPanel({
 }) {
   const qc = useQueryClient();
   const toast = useToast();
+  const user = useUser();
   const router = useRouter();
   const q = useQuery({
     queryKey: ["plan", id],
@@ -229,6 +232,7 @@ export function PlanEditorPanel({
           qc.setQueryData(["plan", id], { plan: r.plan });
           void qc.invalidateQueries({ queryKey: ["plans"] });
           void qc.invalidateQueries({ queryKey: ["dashboard"] });
+          void refreshPackage(user.id);
           toast("Plan zapisany");
         }}
       />

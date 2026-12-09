@@ -38,6 +38,22 @@ export function formatLoad(total: number | null | undefined, tryb: string): stri
   return formatKg(total);
 }
 
+/** Objętość: < 1000 kg w kg, powyżej w tonach z 1 miejscem po przecinku. */
+export function formatVolume(kg: number | null | undefined, preferTons = false): string {
+  if (kg === null || kg === undefined || !Number.isFinite(kg)) return "—";
+  if (preferTons && kg >= 1000) return `${nf(1, 1).format(kg / 1000)}${NBSP}t`;
+  return `${formatNumber(Math.round(kg), 0)}${NBSP}kg`;
+}
+
+export function formatTons(kg: number): string {
+  if (kg < 1000) return `${formatNumber(Math.round(kg), 0)}${NBSP}kg`;
+  return `${nf(1, 1).format(kg / 1000)}${NBSP}t`;
+}
+
+export function formatDurationMin(ms: number): string {
+  return `${Math.round(ms / 60000)}${NBSP}min`;
+}
+
 /** 4 h 33 min */
 export function formatHoursMinutes(ms: number): string {
   const total = Math.round(ms / 60000);
@@ -45,6 +61,15 @@ export function formatHoursMinutes(ms: number): string {
   const m = total % 60;
   if (h === 0) return `${m}${NBSP}min`;
   return `${h}${NBSP}h ${m}${NBSP}min`;
+}
+
+/** 00:38:12 */
+export function formatClock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return [h, m, sec].map((v) => String(v).padStart(2, "0")).join(":");
 }
 
 /** 1:24 */
@@ -94,6 +119,23 @@ export function formatLongDay(d: Date | string, tz = DEFAULT_TZ): string {
 /** „9 lis” */
 export function formatDayMonth(d: Date | string, tz = DEFAULT_TZ): string {
   return dtf({ day: "numeric", month: "short" }, tz).format(new Date(d)).replace(/\.$/, "");
+}
+
+/** „6 listopada” */
+export function formatDayMonthLong(d: Date | string, tz = DEFAULT_TZ): string {
+  return dtf({ day: "numeric", month: "long" }, tz).format(new Date(d));
+}
+
+/** „Poniedziałek, 9 listopada 2026 · 17:42” */
+export function formatFullDateTime(d: Date | string, tz = DEFAULT_TZ): string {
+  const date = new Date(d);
+  const s = dtf({ weekday: "long", day: "numeric", month: "long", year: "numeric" }, tz).format(date);
+  const t = dtf({ hour: "2-digit", minute: "2-digit" }, tz).format(date);
+  return `${s.charAt(0).toUpperCase() + s.slice(1)} · ${t}`;
+}
+
+export function formatTime(d: Date | string, tz = DEFAULT_TZ): string {
+  return dtf({ hour: "2-digit", minute: "2-digit" }, tz).format(new Date(d));
 }
 
 /** „3 cze 2026” */

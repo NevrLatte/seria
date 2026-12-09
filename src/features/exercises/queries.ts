@@ -1,7 +1,7 @@
 "use client";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import type { Dictionaries, ExerciseDTO, MyPlan } from "@/lib/types";
+import type { Dictionaries, ExerciseDTO, ExerciseStats, MyPlan } from "@/lib/types";
 
 export const useCatalog = () =>
   useQuery({
@@ -22,7 +22,7 @@ export const useExercise = (key: string | null) =>
     queryKey: ["exercise", key],
     enabled: !!key,
     queryFn: ({ signal }) =>
-      api.get<{ cwiczenie: ExerciseDTO }>(
+      api.get<{ cwiczenie: ExerciseDTO; statystyki: ExerciseStats }>(
         `/api/exercises/${encodeURIComponent(key!)}`,
         signal,
       ),

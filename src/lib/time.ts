@@ -1,6 +1,6 @@
 /** Operacje kalendarzowe w strefie użytkownika (domyślnie Europe/Warsaw), poprawne na granicach zmiany czasu. */
 import { TZDate } from "@date-fns/tz";
-import { addWeeks, startOfWeek } from "date-fns";
+import { addDays, addWeeks, startOfWeek } from "date-fns";
 import { DEFAULT_TZ } from "./format";
 
 export function tzDate(d: Date | string | number, tz = DEFAULT_TZ): TZDate {
@@ -10,6 +10,10 @@ export function tzDate(d: Date | string | number, tz = DEFAULT_TZ): TZDate {
 /** Poniedziałek 00:00 w strefie. */
 export function weekStart(d: Date | string | number, tz = DEFAULT_TZ): Date {
   return new Date(startOfWeek(tzDate(d, tz), { weekStartsOn: 1 }).getTime());
+}
+
+export function addDaysTz(d: Date, n: number, tz = DEFAULT_TZ): Date {
+  return new Date(addDays(tzDate(d, tz), n).getTime());
 }
 
 export function addWeeksTz(d: Date, n: number, tz = DEFAULT_TZ): Date {
