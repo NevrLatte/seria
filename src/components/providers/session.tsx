@@ -232,6 +232,7 @@ export const PUBLIC_PATHS = [
   "/reset-hasla",
   "/nowe-haslo",
   "/weryfikacja",
+  "/offline",
 ];
 export function isPublicPath(p: string) {
   return PUBLIC_PATHS.some((x) => p === x || p.startsWith(x + "/"));

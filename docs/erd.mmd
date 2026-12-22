@@ -1,0 +1,238 @@
+%% SERIA – diagram ERD (Mermaid). Źródło prawdy: prisma/schema.prisma + prisma/migrations.
+%% Tabele oznaczone [+] dodano względem ERD z PDF (16 tabel) – uzasadnienie w docs/data-dictionary.md.
+erDiagram
+    uzytkownicy ||--o{ tokeny_autoryzacji : "ma"
+    uzytkownicy ||--o{ dziennik_zdarzen : "jako admin wykonuje"
+    uzytkownicy ||--o{ pomiary_ciala : "mierzy"
+    uzytkownicy ||--o{ plany : "posiada"
+    uzytkownicy ||--o{ realizacje_planow : "realizuje"
+    uzytkownicy ||--o{ treningi : "wykonuje"
+    uzytkownicy ||--o{ rekordy : "osiąga"
+    uzytkownicy ||--o{ cwiczenia : "proponuje (autor)"
+    uzytkownicy ||--o{ mutacje_klienta : "synchronizuje"
+    sprzet ||--o{ cwiczenia : "wymaga"
+    partie_miesni ||--o{ partie_miesni : "grupa → mięsień"
+    partie_miesni ||--o{ cwiczenia_partie : "angażowana"
+    partie_miesni ||--o{ cwiczenia : "grupa dominująca"
+    cwiczenia ||--o{ cwiczenia_partie : "angażuje"
+    plany ||--o{ plany : "kopia (plan_zrodlowy_id)"
+    plany ||--o{ dni_planu : "składa się z"
+    plany ||--o{ realizacje_planow : "jest realizowany"
+    dni_planu ||--o{ cwiczenia_planu : "zawiera"
+    cwiczenia ||--o{ cwiczenia_planu : "występuje w"
+    cwiczenia_planu ||--o{ cele_cwiczen_tygodni : "periodyzacja [+]"
+    realizacje_planow ||--o{ cele_realizacji : "progresja [+]"
+    cwiczenia_planu ||--o{ cele_realizacji : "dotyczy"
+    realizacje_planow |o--o{ treningi : "obejmuje"
+    dni_planu |o--o{ treningi : "realizuje dzień"
+    treningi ||--o{ cwiczenia_treningu : "zawiera"
+    cwiczenia ||--o{ cwiczenia_treningu : "wykonywane jako"
+    cwiczenia_planu |o--o{ cwiczenia_treningu : "migawka celu"
+    cwiczenia_treningu ||--o{ serie : "składa się z"
+    serie ||--o{ rekordy : "ustanawia"
+    cwiczenia ||--o{ rekordy : "dotyczy"
+
+    uzytkownicy {
+        uuid id PK
+        varchar email UK "znormalizowany (CHECK)"
+        varchar haslo_hash "Argon2id"
+        varchar nazwa_wyswietlana
+        enum rola "uzytkownik | admin"
+        enum status "aktywne | zablokowane | niepotwierdzone"
+        int cel_tygodniowy "1–14"
+        varchar strefa_czasowa
+        int przerwa_domyslna_s
+        timestamptz email_zweryfikowano
+        timestamptz utworzono
+        timestamptz zmieniono
+        timestamptz ostatnie_logowanie
+    }
+    tokeny_autoryzacji {
+        uuid id PK
+        uuid uzytkownik_id FK
+        enum typ "odswiezanie | reset_hasla | weryfikacja"
+        varchar token_hash UK "SHA-256"
+        timestamptz wygasa
+        timestamptz uzyto "null = aktywny"
+        bool zapamietaj
+        timestamptz ostatnio_uzyto
+        timestamptz utworzono
+    }
+    dziennik_zdarzen {
+        uuid id PK
+        uuid wykonawca_id FK
+        varchar akcja
+        varchar typ_obiektu
+        varchar obiekt_id
+        jsonb dane "bez sekretów"
+        timestamptz utworzono
+    }
+    pomiary_ciala {
+        uuid id PK
+        uuid uzytkownik_id FK
+        date data_pomiaru "UK z uzytkownik_id"
+        decimal masa_kg
+        decimal tkanka_tluszczowa_proc
+    }
+    sprzet {
+        int id PK
+        varchar nazwa UK
+    }
+    partie_miesni {
+        int id PK
+        varchar nazwa UK
+        int nadrzedna_id FK "null = grupa"
+        int kolejnosc
+    }
+    cwiczenia {
+        uuid id PK
+        varchar nazwa
+        varchar nazwa_szukaj
+        varchar slug UK
+        enum typ_pomiaru "ciezar_powtorzenia | powtorzenia | czas"
+        enum poziom
+        int sprzet_id FK
+        enum tryb_obciazenia "calkowity | para | masa_ciala"
+        bool jednostronne
+        int grupa_dominujaca_id FK
+        text technika
+        varchar media_url "tylko https"
+        enum status "szkic | oczekuje | opublikowane | ukryte | odrzucone"
+        uuid autor_id FK
+        uuid zatwierdzil_id FK
+        varchar powod_decyzji
+        timestamptz decyzja_data
+    }
+    cwiczenia_partie {
+        uuid cwiczenie_id PK, FK
+        int partia_id PK, FK
+        enum rola "glowna | pomocnicza"
+    }
+    plany {
+        uuid id PK
+        uuid wlasciciel_id FK "null = szablon systemowy"
+        uuid plan_zrodlowy_id FK
+        bool szablon
+        varchar nazwa
+        varchar opis
+        enum cel "sila | hipertrofia | ogolna"
+        enum poziom
+        int liczba_tygodni
+        decimal krok_progresji_kg "null = bez progresji"
+        int szacowany_czas_min
+        enum status "szkic | opublikowany | zarchiwizowany"
+        int wersja "optymistyczna blokada"
+    }
+    realizacje_planow {
+        uuid id PK
+        uuid uzytkownik_id FK
+        uuid plan_id FK
+        date data_startu
+        int biezacy_tydzien
+        bool aktywna "max 1 na użytkownika"
+        date data_zakonczenia
+        varchar powod_zakonczenia
+    }
+    dni_planu {
+        uuid id PK
+        uuid plan_id FK
+        int kolejnosc
+        varchar nazwa
+        timestamptz zarchiwizowano
+    }
+    cwiczenia_planu {
+        uuid id PK
+        uuid dzien_planu_id FK
+        uuid cwiczenie_id FK
+        int kolejnosc
+        int docelowe_serie
+        int docelowe_powtorzenia
+        decimal docelowy_ciezar_kg
+        decimal procent_1rm
+        int docelowy_czas_s
+        int przerwa_s
+    }
+    cele_cwiczen_tygodni {
+        uuid id PK
+        uuid cwiczenie_planu_id FK
+        int tydzien "UK z cwiczenie_planu_id"
+        int docelowe_serie
+        int docelowe_powtorzenia
+        decimal docelowy_ciezar_kg
+        decimal procent_1rm
+        int docelowy_czas_s
+        int przerwa_s
+    }
+    cele_realizacji {
+        uuid id PK
+        uuid realizacja_id FK
+        uuid cwiczenie_planu_id FK
+        decimal ciezar_kg
+        decimal poprzedni_ciezar_kg
+        uuid zrodlowy_trening_id FK
+    }
+    treningi {
+        uuid id PK "generowany przez klienta"
+        uuid uzytkownik_id FK
+        uuid realizacja_id FK "null = trening dowolny"
+        uuid dzien_planu_id FK
+        varchar tytul
+        varchar nazwa_planu
+        int tydzien_realizacji
+        timestamptz rozpoczeto
+        timestamptz zakonczono
+        enum status "w_toku | ukonczony | przerwany"
+        varchar notatki
+        timestamptz progresja_zastosowana
+        bool zalicza_dzien
+        int wersja
+        varchar urzadzenie
+    }
+    cwiczenia_treningu {
+        uuid id PK
+        uuid trening_id FK
+        uuid cwiczenie_id FK
+        uuid cwiczenie_planu_id FK
+        int kolejnosc
+        varchar notatka
+        varchar nazwa_cwiczenia "migawka"
+        enum typ_pomiaru "migawka"
+        enum tryb_obciazenia "migawka"
+        int cel_serie
+        int cel_powtorzenia
+        int cel_czas_s
+        decimal cel_ciezar_kg
+        decimal cel_procent_1rm
+        int cel_przerwa_s
+        varchar podstawa_ciezaru
+        int wersja
+    }
+    serie {
+        uuid id PK
+        uuid cwiczenie_treningu_id FK
+        int numer
+        enum typ "rozgrzewkowa | robocza"
+        decimal ciezar_kg "obciążenie łączne"
+        int powtorzenia
+        int czas_s
+        decimal rpe "1–10, co 0,5"
+        timestamptz wykonano "null = nieodhaczona"
+        int wersja
+    }
+    rekordy {
+        uuid id PK
+        uuid uzytkownik_id FK
+        uuid cwiczenie_id FK
+        uuid seria_id FK
+        enum typ "1rm | e1rm | max_powtorzen | max_czas"
+        decimal wartosc
+        timestamptz ustanowiono
+    }
+    mutacje_klienta {
+        uuid id PK
+        uuid uzytkownik_id FK
+        uuid client_mutation_id "UK z uzytkownik_id"
+        varchar typ
+        jsonb wynik
+        timestamptz utworzono
+    }

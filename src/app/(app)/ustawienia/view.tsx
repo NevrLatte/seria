@@ -5,7 +5,8 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useMemo, useState } from "react";
 import { AppHeader, requestLogout } from "@/components/layout/app-shell";
 import { useOnline, useSession, useUser } from "@/components/providers/session";
-import { Banner, Button, Card, Input, Modal, Select, useToast } from "@/components/ui";
+import { promptInstall, useInstallState } from "@/components/pwa/install";
+import { Banner, Button, Card, Chip, Input, Modal, Select, useToast } from "@/components/ui";
 import { useLocalDb, usePackage } from "@/features/workout/hooks";
 import { api, downloadFile, errorMessage } from "@/lib/api";
 import { applyServerErrors, useZodForm } from "@/lib/form";
@@ -250,8 +251,10 @@ function AppCard() {
   const pkg = usePackage(db);
   const online = useOnline();
   const toast = useToast();
+  const install = useInstallState();
   const pending = useLiveQuery(() => db.outbox.count(), [db]) ?? 0;
   const [busy, setBusy] = useState<string | null>(null);
+  const [iosHelp, setIosHelp] = useState(false);
 
   const refresh = async () => {
     setBusy("pkg");
@@ -284,10 +287,36 @@ function AppCard() {
   return (
     <Section
       title="Aplikacja i tryb offline"
-      desc="Plan, baza ćwiczeń i trwający trening są zapisane na tym urządzeniu, a zmiany wysyłamy po odzyskaniu połączenia."
+      desc="SERIA działa bez internetu: plan, baza ćwiczeń i trwający trening są zapisane na tym urządzeniu, a zmiany wysyłamy po odzyskaniu połączenia."
       id="aplikacja"
     >
       <div className="grid gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-raised p-4">
+          <div>
+            <p className="font-semibold">Instalacja na ekranie głównym</p>
+            <p className="text-muted text-[13px] mt-0.5">
+              {install === "installed"
+                ? "Aplikacja jest zainstalowana na tym urządzeniu."
+                : install === "available"
+                  ? "Zainstaluj SERIA jak zwykłą aplikację – uruchomisz ją jednym dotknięciem, także offline."
+                  : install === "ios"
+                    ? "Na iPhonie i iPadzie dodaj SERIA do ekranu początkowego z menu Udostępnij w Safari."
+                    : "Ta przeglądarka nie zgłasza możliwości instalacji. Użyj menu przeglądarki („Zainstaluj aplikację” / „Dodaj do ekranu głównego”)."}
+            </p>
+          </div>
+          {install === "installed" ? (
+            <Chip tone="lime">Zainstalowano</Chip>
+          ) : install === "available" ? (
+            <Button icon="install" onClick={() => void promptInstall()}>
+              Zainstaluj
+            </Button>
+          ) : install === "ios" ? (
+            <Button variant="secondary" icon="share" onClick={() => setIosHelp(true)}>
+              Jak dodać?
+            </Button>
+          ) : null}
+        </div>
+
         <dl className="grid sm:grid-cols-3 gap-3">
           <div className="rounded-[14px] border border-line p-4">
             <dt className="text-muted text-[13px]">Połączenie</dt>
@@ -337,6 +366,22 @@ function AppCard() {
         )}
       </div>
 
+      <Modal
+        open={iosHelp}
+        onClose={() => setIosHelp(false)}
+        title="Dodaj SERIA do ekranu początkowego"
+        size="sm"
+        sheet
+      >
+        <ol className="list-decimal pl-5 space-y-2 text-[15px]">
+          <li>Otwórz tę stronę w Safari.</li>
+          <li>Stuknij ikonę „Udostępnij” (kwadrat ze strzałką) na pasku.</li>
+          <li>Wybierz „Do ekranu początkowego”, a potem „Dodaj”.</li>
+        </ol>
+        <p className="text-muted text-[13px] mt-3">
+          Po instalacji uruchamiaj SERIA z ikony – działa wtedy na pełnym ekranie i bez internetu.
+        </p>
+      </Modal>
     </Section>
   );
 }

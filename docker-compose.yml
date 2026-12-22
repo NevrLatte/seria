@@ -1,0 +1,70 @@
+# SERIA – pełne środowisko lokalne: PostgreSQL, Mailpit (podgląd e-maili), migracje + seed demo, aplikacja.
+#   cp .env.example .env   (opcjonalnie – compose ma bezpieczne wartości domyślne dla demo)
+#   docker compose up --build
+# Aplikacja: http://localhost:3000   Mailpit: http://localhost:8025
+# Sam PostgreSQL + Mailpit do pracy z `npm run dev`:  docker compose up db mailpit
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: seria
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-seria}
+      POSTGRES_DB: seria
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/docker-init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seria -d seria"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "127.0.0.1:${SMTP_PORT_HOST:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  migrate:
+    image: seria-tools
+    build:
+      context: .
+      target: tools
+    environment:
+      DATABASE_URL: postgresql://seria:${POSTGRES_PASSWORD:-seria}@db:5432/seria?schema=public
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-Demo123!seria}
+      # dane demonstracyjne są fikcyjne; ustaw SEED_DEMO=0, aby pominąć seed
+      SEED_ALLOW: "1"
+      SEED_DEMO: ${SEED_DEMO:-1}
+    command: ["sh", "-c", "npx prisma migrate deploy && if [ \"$$SEED_DEMO\" = \"1\" ]; then npx tsx prisma/seed.ts; fi"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    image: seria-app
+    build:
+      context: .
+      target: runner
+    environment:
+      DATABASE_URL: postgresql://seria:${POSTGRES_PASSWORD:-seria}@db:5432/seria?schema=public
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_SECURE: "false"
+      MAIL_FROM: SERIA <no-reply@seria.local>
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+volumes:
+  pgdata:

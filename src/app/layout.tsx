@@ -7,6 +7,7 @@ import "@fontsource/barlow-condensed/600.css";
 import "@fontsource/barlow-condensed/700.css";
 import "@fontsource/barlow-condensed/800.css";
 import "./globals.css";
+import { RegisterSW } from "@/components/pwa/register-sw";
 import { AppProviders } from "@/components/providers/session";
 import { AppShell } from "@/components/layout/app-shell";
 
@@ -14,6 +15,8 @@ export const metadata: Metadata = {
   title: { default: "SERIA – Każda seria się liczy", template: "%s · SERIA" },
   description: "Planuj treningi siłowe, zapisuj serie i obserwuj postępy – także bez internetu.",
   applicationName: "SERIA",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "SERIA", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
       { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
@@ -46,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AppProviders>
           <AppShell>{children}</AppShell>
         </AppProviders>
+        <RegisterSW />
       </body>
     </html>
   );

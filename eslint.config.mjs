@@ -10,6 +10,9 @@ const config = [
     ignores: [
       ".next/**",
       "node_modules/**",
+      "public/sw.js",
+      "playwright-report/**",
+      "test-results/**",
       "next-env.d.ts",
     ],
   },
