@@ -53,11 +53,11 @@ Za firmowym proxy z inspekcją TLS dodaj certyfikat CA do budowania: `docker bui
 Wymagania: Node.js ≥ 20.18 (testowane na 22), PostgreSQL 16, Mailpit (opcjonalnie, do e-maili).
 
 ```bash
-# 1. zależności
-npm install
+# 1. konfiguracja (przed instalacją: klient Prisma zapamiętuje wtedy położenie pliku .env)
+cp .env.example .env          # domyślne wartości pasują do bazy i Mailpit z kroku 3
 
-# 2. konfiguracja
-cp .env.example .env          # uzupełnij DATABASE_URL, TEST_DATABASE_URL, SEED_DEMO_PASSWORD
+# 2. zależności
+npm install
 
 # 3. sama baza i Mailpit z Dockera (albo własny PostgreSQL)
 docker compose up -d db mailpit   # tworzy też bazę seria_test
