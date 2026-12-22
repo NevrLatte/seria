@@ -74,7 +74,7 @@ function LogoutListener({ onOpen }: { onOpen: () => void }) {
   return null;
 }
 
-function requestLogout() {
+export function requestLogout() {
   window.dispatchEvent(new CustomEvent("seria:logout"));
 }
 
@@ -107,17 +107,48 @@ function Sidebar({ onLogout }: { onLogout: () => void }) {
             </Link>
           );
         })}
+        {user?.rola === "admin" && (
+          <>
+            <p className="px-3 mt-6 mb-2 text-[11px] font-semibold tracking-[0.08em] text-faint uppercase">
+              Administracja
+            </p>
+            <Link
+              href="/admin"
+              aria-current={isActive(pathname, "/admin") ? "page" : undefined}
+              className={cx(
+                "flex items-center gap-3 h-11 px-3 rounded-[10px] text-[15px] font-medium transition-colors",
+                isActive(pathname, "/admin")
+                  ? "bg-lime text-lime-ink font-semibold"
+                  : "text-ink/90 hover:bg-raised",
+              )}
+            >
+              <Icon name="shield" size={19} />
+              Panel admina
+            </Link>
+          </>
+        )}
       </nav>
       <div className="mt-auto flex flex-col gap-2">
         <SyncIndicator variant="sidebar" />
         <div className="flex items-center gap-3 rounded-[12px] bg-card px-3 py-3">
-          <Avatar name={user?.nazwa_wyswietlana ?? "?"} size={36} className="shrink-0" />
+          <Link href="/ustawienia" aria-label="Ustawienia konta" className="shrink-0">
+            <Avatar name={user?.nazwa_wyswietlana ?? "?"} size={36} />
+          </Link>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px] font-semibold">{user?.nazwa_wyswietlana}</p>
+            <Link href="/ustawienia" className="block truncate text-[14px] font-semibold hover:underline">
+              {user?.nazwa_wyswietlana}
+            </Link>
             <button type="button" onClick={onLogout} className="text-[13px] text-lime hover:underline">
               Wyloguj
             </button>
           </div>
+          <Link
+            href="/ustawienia"
+            aria-label="Ustawienia"
+            className="text-muted hover:text-ink p-1.5 rounded-lg"
+          >
+            <Icon name="settings" size={18} />
+          </Link>
         </div>
       </div>
     </aside>
@@ -231,6 +262,8 @@ function AccountMenu() {
   const links: { href: string; label: string; icon: IconName }[] = [
     { href: "/moje-plany", label: "Moje plany", icon: "pencil" },
     { href: "/gotowe-plany", label: "Gotowe plany", icon: "layout" },
+    { href: "/ustawienia", label: "Ustawienia konta", icon: "settings" },
+    ...(user.rola === "admin" ? [{ href: "/admin", label: "Panel admina", icon: "shield" as IconName }] : []),
   ];
   return (
     <>

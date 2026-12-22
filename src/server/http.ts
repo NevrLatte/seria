@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z, ZodError } from "zod";
 import "@/lib/zod-pl";
-import { requireUser, type SessionCtx } from "./auth";
+import { requireAdmin, requireUser, type SessionCtx } from "./auth";
 import { env } from "./env";
 import { ApiError } from "./errors";
 
@@ -12,7 +12,7 @@ interface Ctx<S> {
   params: Params;
   session: S;
 }
-type AuthMode = "none" | "user";
+type AuthMode = "none" | "user" | "admin";
 
 const MUTATING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
@@ -90,6 +90,7 @@ function wrap<S>(mode: AuthMode, fn: (ctx: Ctx<S>) => Promise<unknown>) {
       checkCsrf(req);
       let session: unknown = null;
       if (mode === "user") session = await requireUser();
+      if (mode === "admin") session = await requireAdmin();
       const params = context?.params ? await context.params : {};
       const result = await fn({ req, params, session: session as S });
       if (result instanceof Response) return result;
@@ -103,6 +104,7 @@ function wrap<S>(mode: AuthMode, fn: (ctx: Ctx<S>) => Promise<unknown>) {
 export const api = {
   public: (fn: (ctx: Ctx<null>) => Promise<unknown>) => wrap<null>("none", fn),
   user: (fn: (ctx: Ctx<SessionCtx>) => Promise<unknown>) => wrap<SessionCtx>("user", fn),
+  admin: (fn: (ctx: Ctx<SessionCtx>) => Promise<unknown>) => wrap<SessionCtx>("admin", fn),
 };
 
 export async function body<T extends z.ZodType>(req: NextRequest, schema: T): Promise<z.infer<T>> {

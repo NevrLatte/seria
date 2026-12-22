@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import type { TypTokenu, Uzytkownik } from "@prisma/client";
 import { prisma } from "./db";
 import { env } from "./env";
-import { ApiError, unauthorized } from "./errors";
+import { ApiError, forbidden, unauthorized } from "./errors";
 
 export const SESSION_COOKIE = "seria_sesja";
 const SESSION_SHORT_MS = 12 * 60 * 60 * 1000; // 12 h bez „Zapamiętaj mnie”
@@ -189,6 +189,12 @@ export async function getSession(): Promise<SessionCtx | null> {
 export async function requireUser(): Promise<SessionCtx> {
   const s = await getSession();
   if (!s) throw unauthorized();
+  return s;
+}
+
+export async function requireAdmin(): Promise<SessionCtx> {
+  const s = await requireUser();
+  if (s.user.rola !== "admin") throw forbidden("Ta operacja wymaga roli administratora");
   return s;
 }
 

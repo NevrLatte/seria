@@ -1,23 +1,21 @@
-# SERIA – etap 4 z 6: Historia, postępy i pulpit
+# SERIA – etap 5 z 6: Konto i administracja
 
 > **Rekonstrukcja.** Rzeczywista historia commitów nie zawiera kolejnych, samodzielnie działających wersji (kod powstał warstwami w krótkim czasie). Ten etap odtworzono z wersji końcowej: zawiera dokładnie ten sam kod, z którego usunięto funkcje dodawane w późniejszych etapach. Opis całego podziału: `ETAPY.md`.
 
 ## Opis
 
-Zebrane treningi zamieniają się w informację. Dochodzi historia z kalendarzem, edycją i eksportem, ekran postępów z wykresami i pomiarami ciała oraz pełny pulpit ze statystykami tygodnia.
+Aplikacja staje się kompletna funkcjonalnie: użytkownik zarządza swoim kontem i danymi, może zaproponować nowe ćwiczenie, a administrator moderuje bazę, zarządza kontami i gotowymi planami. Wszystkie akcje administratora trafiają do dziennika zdarzeń.
 
 ## Dodane w tym etapie
 
-- Historia: lista z filtrami i stronicowaniem, kalendarz tygodnia, szczegóły treningu.
-- Edycja i usuwanie zapisanego treningu (rekordy przeliczają się ponownie), „Powtórz trening”.
-- Eksport historii do CSV.
-- Postępy (Recharts): wykres e1RM wybranego ćwiczenia w zakresie czasu, rekordy, serie na partię mięśniową.
-- Pomiary ciała: dodawanie, lista, wykres masy ciała.
-- Pełny pulpit: objętość tygodniowa, cel tygodnia, ostatnie rekordy, wykres.
-- Linki „Wykres” i „Historia” na karcie ćwiczenia, „Zobacz w historii” w podsumowaniu treningu.
-- Seed: pomiary ciała Oli.
+- Ustawienia: profil (nazwa, cel tygodniowy, strefa czasowa, domyślna przerwa), zmiana hasła, eksport wszystkich danych do JSON, usunięcie konta, informacja o danych zapisanych na urządzeniu.
+- Propozycja nowego ćwiczenia przez użytkownika i lista własnych propozycji.
+- Panel administratora: statystyki, użytkownicy (blokowanie, odblokowanie), baza ćwiczeń (edycja, ukrywanie, akceptacja lub odrzucenie propozycji z powodem), gotowe plany (tworzenie i edycja), dziennik zdarzeń.
+- Rola administratora sprawdzana na serwerze (`requireAdmin`), wymagane aktywne konto, bez dostępu do prywatnych notatek i pomiarów.
+- Link „Administracja” w nawigacji tylko dla administratora.
+- Seed: oczekujące propozycje ćwiczeń (np. „Face pull na wyciągu”).
 
-Jeszcze nie ma: ustawień konta, propozycji ćwiczeń, panelu administratora i trybu PWA. Następny etap: Etap 5 – Konto i administracja.
+Jeszcze nie ma: trybu PWA (instalacja, service worker, start bez sieci), testów automatycznych, plików Docker i dokumentacji w `docs/`. Następny etap: Etap 6 – PWA, testy i wdrożenie (wersja końcowa).
 
 Zapis offline działa w otwartej karcie (np. po przełączeniu DevTools → Network → Offline). Uruchomienie aplikacji od zera bez sieci wymaga service workera, który dochodzi w etapie 6.
 
@@ -37,14 +35,14 @@ Aplikacja:
 ```bash
 cp .env.example .env  # najpierw .env, potem npm ci (klient Prisma zapamiętuje wtedy plik .env dla seeda)
 npm ci
-npm run db:migrate    # tworzy bazę seria_etap_04 i tabele
+npm run db:migrate    # tworzy bazę seria_etap_05 i tabele
 npm run db:seed       # dane demonstracyjne (można uruchamiać wielokrotnie)
 npm run dev           # http://localhost:3000
 ```
 
 Wersja produkcyjna: `npm run build && npm start`.
 
-Każdy etap ma własną bazę (`seria_etap_04`), więc etapy nie nadpisują sobie danych ani bazy oryginalnego projektu. Aby uruchomić kilka etapów naraz, zmień port, np. `npx next dev -p 3001`, i ustaw ten sam port w `APP_URL` w `.env` (serwer sprawdza nagłówek `Origin`).
+Każdy etap ma własną bazę (`seria_etap_05`), więc etapy nie nadpisują sobie danych ani bazy oryginalnego projektu. Aby uruchomić kilka etapów naraz, zmień port, np. `npx next dev -p 3001`, i ustaw ten sam port w `APP_URL` w `.env` (serwer sprawdza nagłówek `Origin`).
 
 ## Komendy
 
@@ -64,16 +62,16 @@ Dane są fikcyjne. Hasło wszystkich kont: `Demo123!seria` (wartość `SEED_DEMO
 
 | Konto | Stan w tym etapie |
 |---|---|
-| `ola.nowak@przyklad.pl` | około 20 tygodni historii, aktywny plan, pomiary ciała |
-| `marek.w@przyklad.pl` | aktywny „FBW dla początkujących”, 3 tygodnie historii |
-| `julia.k@przyklad.pl` | kilka treningów bez planu |
-| `nowy@przyklad.pl` | puste konto (puste stany historii i postępów) |
+| `ola.nowak@przyklad.pl` | administrator i główne konto demo: historia, aktywny plan, pomiary |
+| `marek.w@przyklad.pl` | zwykły użytkownik (brak sekcji Administracja) |
+| `julia.k@przyklad.pl` | zwykły użytkownik |
+| `nowy@przyklad.pl` | puste konto |
 | `t.lewandowski@przyklad.pl` | zablokowane |
 | `n.zielinska@przyklad.pl` | niepotwierdzony e-mail |
 
 ## Co pokazać
 
-1. Logowanie jako `ola.nowak@przyklad.pl` → pulpit ze statystykami tygodnia.
-2. Historia → kalendarz, szczegóły treningu, edycja, „Eksport CSV”.
-3. Postępy → wybierz ćwiczenie i zakres (12 tyg.): wykres e1RM, rekordy, serie na partię, masa ciała.
-4. Dodaj pomiar ciała.
+1. Logowanie jako `ola.nowak@przyklad.pl` → Ustawienia: zmiana celu tygodniowego, eksport danych.
+2. Ćwiczenia → „Zaproponuj ćwiczenie”.
+3. Administracja → propozycje: „Akceptuj” przy „Face pull na wyciągu” albo „Odrzuć” z powodem → „Dziennik zdarzeń”.
+4. Dla porównania logowanie jako `marek.w@przyklad.pl`: brak sekcji Administracja.

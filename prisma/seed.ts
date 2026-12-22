@@ -11,6 +11,7 @@ import { PrismaClient } from "@prisma/client";
 import {
   CWICZENIA,
   GRUPY,
+  PROPOZYCJE,
   SPRZET,
   SZABLONY,
   type ExerciseSeed,
@@ -418,6 +419,10 @@ async function main() {
 
   console.log("→ ćwiczenia");
   for (const e of CWICZENIA) await upsertExercise(e, "opublikowane", ola.user.id, ola.user.id);
+  for (const p of PROPOZYCJE) {
+    const autor = await prisma.uzytkownik.findUniqueOrThrow({ where: { email: p.autor } });
+    await upsertExercise(p, p.status, autor.id, p.status === "odrzucone" ? ola.user.id : null, p.powod);
+  }
   const ids = await slugToId();
 
   console.log("→ gotowe plany");

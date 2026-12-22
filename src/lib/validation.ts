@@ -65,11 +65,85 @@ export const resetSchema = z
   .object({ token: z.string().min(20).max(200), haslo: passwordSchema, haslo2: z.string() })
   .refine((d) => d.haslo === d.haslo2, { message: "Hasła nie są takie same", path: ["haslo2"] });
 
+export const profileSchema = z
+  .object({
+    nazwa_wyswietlana: displayNameSchema.optional(),
+    cel_tygodniowy: int(1, 14, "Cel tygodniowy").optional(),
+    strefa_czasowa: z
+      .string()
+      .max(64)
+      .refine((tz) => {
+        try {
+          new Intl.DateTimeFormat("pl-PL", { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      }, "Nieznana strefa czasowa")
+      .optional(),
+    przerwa_domyslna_s: int(0, 1800, "Domyślna przerwa").optional(),
+  })
+  .strict();
+
+export const changePasswordSchema = z
+  .object({ obecne: z.string().min(1, "Podaj obecne hasło"), haslo: passwordSchema, haslo2: z.string() })
+  .refine((d) => d.haslo === d.haslo2, { message: "Hasła nie są takie same", path: ["haslo2"] });
+
 // ───────── Słowniki / ćwiczenia ─────────
 export const typPomiaru = z.enum(["ciezar_powtorzenia", "powtorzenia", "czas"]);
 export const poziom = z.enum(["poczatkujacy", "sredni", "zaawansowany"]);
 export const celPlanu = z.enum(["sila", "hipertrofia", "ogolna"]);
 export const trybObciazenia = z.enum(["calkowity", "para", "masa_ciala"]);
+
+export const mediaUrlSchema = z.preprocess(
+  (v) => (v === "" ? null : v),
+  z
+    .url({ message: "Podaj poprawny adres URL", protocol: /^https$/, hostname: z.regexes.domain })
+    .max(500)
+    .refine((u) => {
+      try {
+        const h = new URL(u).hostname;
+        return (
+          !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.)/.test(h) &&
+          !h.endsWith(".local")
+        );
+      } catch {
+        return false;
+      }
+    }, "Dozwolone są tylko publiczne adresy https://")
+    .nullable()
+    .optional(),
+);
+
+export const exerciseProposalSchema = z
+  .object({
+    nazwa: z.string().trim().min(3, "Nazwa musi mieć co najmniej 3 znaki").max(80, "Nazwa jest za długa"),
+    sprzet_id: int(1, 100000, "Sprzęt"),
+    partie_glowne: z.array(int(1, 100000)).min(1, "Wybierz co najmniej jedną partię główną").max(6),
+    partie_pomocnicze: z.array(int(1, 100000)).max(10).default([]),
+    poziom,
+    typ_pomiaru: typPomiaru,
+    tryb_obciazenia: trybObciazenia.default("calkowity"),
+    jednostronne: z.boolean().default(false),
+    technika: z.string().trim().max(3000, "Opis techniki jest za długi").optional().nullable(),
+    media_url: mediaUrlSchema,
+  })
+  .strict();
+
+export const exerciseAdminSchema = exerciseProposalSchema
+  .extend({
+    status: z.enum(["szkic", "oczekuje", "opublikowane", "ukryte"]).optional(),
+    grupa_dominujaca_id: nullableInt(1, 100000).optional(),
+  })
+  .strict();
+
+export const decisionSchema = z.discriminatedUnion("decyzja", [
+  z.object({ decyzja: z.literal("akceptuj") }),
+  z.object({
+    decyzja: z.literal("odrzuc"),
+    powod: z.string().trim().min(3, "Podaj powód odrzucenia").max(500),
+  }),
+]);
 
 // ───────── Plany ─────────
 export const weekOverrideSchema = z.object({
@@ -242,3 +316,16 @@ export const syncRequestSchema = z.object({
   wersja_protokolu: z.literal(1),
   mutacje: z.array(z.unknown()).min(1).max(50),
 });
+
+// ───────── Admin ─────────
+export const adminUserSchema = z
+  .object({
+    nazwa_wyswietlana: displayNameSchema,
+    email: emailSchema,
+    rola: z.enum(["uzytkownik", "admin"]),
+    status: z.enum(["aktywne", "zablokowane", "niepotwierdzone"]),
+    cel_tygodniowy: int(1, 14, "Cel tygodniowy").optional(),
+    haslo: passwordSchema.optional(),
+  })
+  .strict();
+export const adminUserUpdateSchema = adminUserSchema.partial().omit({ haslo: true }).strict();

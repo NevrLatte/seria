@@ -147,6 +147,27 @@ export const CWICZENIA: ExerciseSeed[] = [
   },
 ];
 
+/** Propozycje użytkowników (status oczekuje / odrzucone) – nie trafiają do katalogu. */
+export const PROPOZYCJE: (ExerciseSeed & { autor: string; status: "oczekuje" | "odrzucone"; powod?: string })[] = [
+  {
+    slug: "wioslowanie-t-bar", nazwa: "Wiosłowanie T-bar", sprzet: "Sztanga", poziom: "sredni", typ: "ciezar_powtorzenia", tryb: "calkowity", grupa: "Plecy",
+    glowne: ["Najszerszy grzbietu"], pomocnicze: ["Czworoboczny"], technika: ["Stań okrakiem nad gryfem.", "Przyciągnij uchwyt do klatki."], autor: "marek.w@przyklad.pl", status: "oczekuje",
+  },
+  {
+    slug: "przysiad-bulgarski", nazwa: "Przysiad bułgarski", sprzet: "Hantle", poziom: "sredni", typ: "ciezar_powtorzenia", tryb: "para", jednostronne: true, grupa: "Nogi",
+    glowne: ["Czworogłowe ud"], pomocnicze: ["Pośladkowe"], technika: ["Tylna stopa na ławce.", "Zejdź w dół na przedniej nodze."], autor: "julia.k@przyklad.pl", status: "oczekuje",
+  },
+  {
+    slug: "face-pull-na-wyciagu", nazwa: "Face pull na wyciągu", sprzet: "Wyciąg", poziom: "poczatkujacy", typ: "ciezar_powtorzenia", tryb: "calkowity", grupa: "Barki",
+    glowne: ["Tylny akton barku"], pomocnicze: ["Czworoboczny"], technika: ["Linka na wysokości twarzy.", "Przyciągnij do czoła, rozchylając dłonie."], autor: "ola.nowak@przyklad.pl", status: "oczekuje",
+  },
+  {
+    slug: "super-przysiad-xl", nazwa: "Super przysiad XL", sprzet: "Maszyna", poziom: "zaawansowany", typ: "ciezar_powtorzenia", tryb: "calkowity", grupa: "Nogi",
+    glowne: ["Czworogłowe ud"], pomocnicze: [], technika: ["Brak opisu."], autor: "marek.w@przyklad.pl", status: "odrzucone",
+    powod: "Duplikat przysiadu ze sztangą – brak opisu techniki.",
+  },
+];
+
 // ───────── Szablony planów ─────────
 
 export interface PlanExSeed {

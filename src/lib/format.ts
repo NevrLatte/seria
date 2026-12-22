@@ -204,6 +204,43 @@ export const CEL_LABEL: Record<string, string> = {
   ogolna: "Ogólna sprawność",
 };
 
+export const TYP_POMIARU_LABEL: Record<string, string> = {
+  ciezar_powtorzenia: "Ciężar × powtórzenia",
+  powtorzenia: "Powtórzenia",
+  czas: "Czas",
+};
+
+export const TRYB_OBCIAZENIA_LABEL: Record<string, string> = {
+  calkowity: "Całkowity ciężar (sztanga z gryfem, maszyna)",
+  para: "Para hantli (zapis łączny, wpis na hantel)",
+  masa_ciala: "Masa ciała (+ opcjonalne obciążenie)",
+};
+
+export const STATUS_CWICZENIA_LABEL: Record<string, string> = {
+  szkic: "Szkic",
+  oczekuje: "Oczekuje",
+  opublikowane: "Opublikowane",
+  ukryte: "Ukryte",
+  odrzucone: "Odrzucone",
+};
+
+export const STATUS_KONTA_LABEL: Record<string, string> = {
+  aktywne: "Aktywne",
+  zablokowane: "Zablokowane",
+  niepotwierdzone: "Niepotwierdzone",
+};
+
+export const ROLA_LABEL: Record<string, string> = {
+  uzytkownik: "Użytkownik",
+  admin: "Administrator",
+};
+
+export const STATUS_PLANU_LABEL: Record<string, string> = {
+  szkic: "Szkic",
+  opublikowany: "Opublikowany",
+  zarchiwizowany: "Zarchiwizowany",
+};
+
 export const STATUS_TRENINGU_LABEL: Record<string, string> = {
   w_toku: "W toku",
   ukonczony: "Ukończony",

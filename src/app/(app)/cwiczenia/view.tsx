@@ -4,7 +4,17 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AppHeader } from "@/components/layout/app-shell";
-import { Card, Chip, EmptyState, ErrorState, FilterPill, Icon, Skeleton, cx } from "@/components/ui";
+import {
+  ButtonLink,
+  Card,
+  Chip,
+  EmptyState,
+  ErrorState,
+  FilterPill,
+  Icon,
+  Skeleton,
+  cx,
+} from "@/components/ui";
 import { ExerciseDetail } from "@/features/exercises/detail";
 import { useCatalog, useDictionaries } from "@/features/exercises/queries";
 import { POZIOM_LABEL, plural } from "@/lib/format";
@@ -61,6 +71,11 @@ export function CatalogView() {
           catalog.data
             ? `${items.length} z ${catalog.data.total} ${plural(catalog.data.total, "ćwiczenia", "ćwiczeń", "ćwiczeń")}`
             : " "
+        }
+        actions={
+          <ButtonLink href="/cwiczenia/zaproponuj" variant="secondary" icon="plus">
+            Zaproponuj ćwiczenie
+          </ButtonLink>
         }
       />
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
@@ -120,7 +135,7 @@ export function CatalogView() {
         </div>
       ) : items.length === 0 ? (
         <EmptyState icon="search" title="Nic nie znaleziono">
-          Zmień filtry albo wyszukaj inną nazwę.
+          Zmień filtry albo zaproponuj nowe ćwiczenie – administrator je sprawdzi.
         </EmptyState>
       ) : (
         <div className="grid xl:grid-cols-[minmax(0,1fr)_380px] gap-6 items-start">
