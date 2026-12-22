@@ -587,6 +587,23 @@ async function main() {
       },
       {},
     );
+    // pomiary ciała (opcjonalne, prywatne)
+    for (let w = 12; w >= 0; w--) {
+      const when = at(-w, 6, 8, 0);
+      if (when.getTime() > Date.now()) continue; // bez pomiarów z przyszłości
+      const d = dayKey(when, TZ);
+      const masa = Math.round((79.6 - (12 - w) * 0.1 + (rnd() - 0.5) * 0.4) * 10) / 10;
+      await prisma.pomiarCiala.upsert({
+        where: { uzytkownik_id_data_pomiaru: { uzytkownik_id: uid, data_pomiaru: dateOnlyUtc(d) } },
+        create: {
+          uzytkownik_id: uid,
+          data_pomiaru: dateOnlyUtc(d),
+          masa_kg: masa,
+          tkanka_tluszczowa_proc: w % 4 === 0 ? 22 - (12 - w) * 0.1 : null,
+        },
+        update: {},
+      });
+    }
   }
 
   // ───── Marek: aktywny FBW (3 tygodnie) ─────

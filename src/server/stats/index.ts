@@ -1,3 +1,6 @@
-/** Pulpit i pakiet danych do treningu – publiczne API modułu. */
+/** Statystyki i odczyty historii – publiczne API modułu. */
 export { dashboard } from "./dashboard";
+export { exportCsv } from "./export";
+export { HISTORY_PAGE, historyCalendar, historyList, historyPlans, type HistoryFilter } from "./history";
 export { offlinePackage, type OfflinePackage } from "./offline";
+export { progress } from "./progress";

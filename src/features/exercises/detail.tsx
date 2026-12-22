@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Button, Chip, ErrorState, Icon, Skeleton, cx } from "@/components/ui";
+import { Button, ButtonLink, Chip, ErrorState, Icon, Skeleton, cx } from "@/components/ui";
 import { formatDayMonthLong, formatLoad, formatNumber, formatSeconds, POZIOM_LABEL } from "@/lib/format";
 import { useExercise } from "./queries";
 import { AddToPlanDialog } from "./add-to-plan";
@@ -123,6 +124,12 @@ export function ExerciseDetail({ slug, compact = false }: { slug: string; compac
             </p>
           )}
         </div>
+        <Link
+          href={`/postepy?cwiczenie=${c.id}`}
+          className="text-lime text-[14px] whitespace-nowrap hover:underline"
+        >
+          Wykres →
+        </Link>
       </div>
       {st.ostatni_trening && (
         <p className="text-muted text-[13px] mt-3">
@@ -143,6 +150,12 @@ export function ExerciseDetail({ slug, compact = false }: { slug: string; compac
         <Button className="flex-1" disabled={c.status !== "opublikowane"} onClick={() => setAdd(true)}>
           Dodaj do planu
         </Button>
+        <ButtonLink
+          href={st.ostatni_trening ? `/historia/${st.ostatni_trening.trening_id}` : "/historia"}
+          variant="secondary"
+        >
+          Historia
+        </ButtonLink>
       </div>
       <AddToPlanDialog open={add} onClose={() => setAdd(false)} exercise={c} />
     </article>

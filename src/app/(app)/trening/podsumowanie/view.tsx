@@ -219,6 +219,11 @@ export function SummaryView() {
       </div>
       <div className="flex flex-wrap gap-2.5 mt-6">
         <ButtonLink href="/pulpit">Wróć na pulpit</ButtonLink>
+        {synced && (
+          <ButtonLink href={`/historia/${id}`} variant="secondary">
+            Zobacz w historii
+          </ButtonLink>
+        )}
       </div>
     </>
   );

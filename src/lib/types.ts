@@ -1,5 +1,12 @@
 /** Typy odpowiedzi API wyprowadzone z funkcji serwera (import tylko typów – nic z serwera nie trafia do paczki klienta). */
-import type { dashboard, OfflinePackage } from "@/server/stats";
+import type {
+  dashboard,
+  historyList,
+  historyCalendar,
+  historyPlans,
+  progress,
+  OfflinePackage,
+} from "@/server/stats";
 import type { ExerciseDTO, exerciseUserStats, dictionaries } from "@/server/exercises";
 import type { PlanDTO, listMyPlans, listTemplates } from "@/server/plans";
 import type { RealizationDTO, RealizationDay } from "@/server/realization";
@@ -8,6 +15,11 @@ import type { WorkoutDTO, FinishSummary, workoutSummary } from "@/server/workout
 type R<F extends (...a: never[]) => unknown> = Awaited<ReturnType<F>>;
 
 export type Dashboard = R<typeof dashboard>;
+export type HistoryList = R<typeof historyList>;
+export type HistoryItem = HistoryList["items"][number];
+export type HistoryCalendar = R<typeof historyCalendar>;
+export type HistoryPlans = R<typeof historyPlans>;
+export type Progress = R<typeof progress>;
 export type Dictionaries = R<typeof dictionaries>;
 export type ExerciseStats = R<typeof exerciseUserStats>;
 export type MyPlan = R<typeof listMyPlans>[number];

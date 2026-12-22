@@ -131,6 +131,15 @@ export const addToPlanSchema = z.object({
   przerwa_s: int(0, 1800, "Przerwa"),
 });
 
+// ───────── Pomiary ─────────
+export const measurementSchema = z
+  .object({
+    data_pomiaru: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Podaj datę"),
+    masa_kg: decimal({ gt: 0, max: 499, msg: "Masa musi być w zakresie 0–499 kg" }),
+    tkanka_tluszczowa_proc: nullableDecimal({ min: 0, max: 100, msg: "Zakres 0–100%" }),
+  })
+  .strict();
+
 // ───────── Trening / synchronizacja ─────────
 const iso = z.iso.datetime({ offset: true, message: "Niepoprawna data" });
 export const typSerii = z.enum(["rozgrzewkowa", "robocza"]);

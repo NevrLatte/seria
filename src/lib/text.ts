@@ -19,3 +19,13 @@ export function slugify(s: string): string {
       .slice(0, 80) || "cwiczenie"
   );
 }
+
+/** Ochrona przed CSV formula injection + poprawne cudzysłowy. */
+export function csvCell(v: unknown, sep = ";"): string {
+  if (v === null || v === undefined) return "";
+  let s = String(v);
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
+  if (s.includes(sep) || s.includes('"') || s.includes("\n") || s.includes("\r"))
+    s = `"${s.replace(/"/g, '""')}"`;
+  return s;
+}

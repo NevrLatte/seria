@@ -116,6 +116,14 @@ export function formatLongDay(d: Date | string, tz = DEFAULT_TZ): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** „pon. 9 lis” */
+export function formatShortDay(d: Date | string, tz = DEFAULT_TZ): string {
+  const date = new Date(d);
+  const wd = dtf({ weekday: "short" }, tz).format(date);
+  const dm = dtf({ day: "numeric", month: "short" }, tz).format(date);
+  return `${wd} ${dm}`.replace(/\.$/, "");
+}
+
 /** „9 lis” */
 export function formatDayMonth(d: Date | string, tz = DEFAULT_TZ): string {
   return dtf({ day: "numeric", month: "short" }, tz).format(new Date(d)).replace(/\.$/, "");
@@ -141,6 +149,30 @@ export function formatTime(d: Date | string, tz = DEFAULT_TZ): string {
 /** „3 cze 2026” */
 export function formatDate(d: Date | string, tz = DEFAULT_TZ): string {
   return dtf({ day: "numeric", month: "short", year: "numeric" }, tz).format(new Date(d));
+}
+
+export function formatMonthYear(d: Date | string, tz = DEFAULT_TZ): string {
+  const s = dtf({ month: "long", year: "numeric" }, tz).format(new Date(d));
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Miesiąc w miejscowniku (w listopadzie) */
+const MONTH_LOC = [
+  "styczniu",
+  "lutym",
+  "marcu",
+  "kwietniu",
+  "maju",
+  "czerwcu",
+  "lipcu",
+  "sierpniu",
+  "wrześniu",
+  "październiku",
+  "listopadzie",
+  "grudniu",
+];
+export function monthLocative(monthIndex: number): string {
+  return MONTH_LOC[monthIndex] ?? "";
 }
 
 /** Polska odmiana: 1 trening, 2 treningi, 5 treningów */
@@ -170,4 +202,10 @@ export const CEL_LABEL: Record<string, string> = {
   sila: "Siła",
   hipertrofia: "Hipertrofia",
   ogolna: "Ogólna sprawność",
+};
+
+export const STATUS_TRENINGU_LABEL: Record<string, string> = {
+  w_toku: "W toku",
+  ukonczony: "Ukończony",
+  przerwany: "Przerwany",
 };

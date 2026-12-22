@@ -21,3 +21,33 @@ export function targetText(
   } else if (tryb === "masa_ciala" && cel.ciezar_kg) parts.push(formatLoad(cel.ciezar_kg, tryb));
   return parts.join(" · ");
 }
+
+type DoneSet = {
+  typ: string;
+  ciezar_kg: number | null;
+  powtorzenia: number | null;
+  czas_s: number | null;
+  wykonano: string | null;
+};
+
+/**
+ * Skrót wykonanych serii roboczych: „4 × 5 · 92,5 kg”, a gdy serie się różnią – „5, 5, 4 · 90–92,5 kg”.
+ * Serie rozgrzewkowe pomijamy (chyba że nie ma roboczych).
+ */
+export function doneSetsText(serie: DoneSet[], typ: string, tryb: string): string {
+  const done = serie.filter((s) => s.wykonano);
+  const work = done.filter((s) => s.typ === "robocza");
+  const list = work.length ? work : done;
+  if (!list.length) return "brak wykonanych serii";
+  const amount = (s: DoneSet) => (typ === "czas" ? formatSeconds(s.czas_s) : String(s.powtorzenia ?? "—"));
+  const amounts = list.map(amount);
+  const loads = [...new Set(list.map((s) => s.ciezar_kg))];
+  const sameAmount = amounts.every((a) => a === amounts[0]);
+  const head = sameAmount ? `${list.length}${T}${amounts[0]}` : amounts.join(", ");
+  const showLoad = typ === "ciezar_powtorzenia" || (tryb === "masa_ciala" && loads.some((l) => l));
+  if (!showLoad) return head;
+  if (loads.length === 1) return `${head} · ${formatLoad(loads[0], tryb)}`;
+  const nums = loads.filter((l): l is number => l !== null).sort((a, b) => a - b);
+  if (!nums.length) return head;
+  return `${head} · ${formatLoad(nums[0], tryb)} – ${formatLoad(nums[nums.length - 1], tryb)}`;
+}

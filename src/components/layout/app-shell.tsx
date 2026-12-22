@@ -21,6 +21,8 @@ export const NAV: NavItem[] = [
   { href: "/cwiczenia", label: "Ćwiczenia", icon: "dumbbell" },
   { href: "/gotowe-plany", label: "Gotowe plany", icon: "layout" },
   { href: "/moje-plany", label: "Moje plany", icon: "pencil" },
+  { href: "/historia", label: "Historia", icon: "history" },
+  { href: "/postepy", label: "Postępy", icon: "chart" },
 ];
 
 function isActive(pathname: string, href: string) {
@@ -128,8 +130,8 @@ function TabBar() {
     { href: "/pulpit", label: "Pulpit", icon: "home" },
     { href: "/cwiczenia", label: "Ćwiczenia", icon: "dumbbell" },
     { href: "/trening", label: "Trening", icon: "play-fill" },
-    { href: "/gotowe-plany", label: "Plany", icon: "layout" },
-    { href: "/moje-plany", label: "Moje", icon: "pencil" },
+    { href: "/historia", label: "Historia", icon: "history" },
+    { href: "/postepy", label: "Postępy", icon: "chart" },
   ];
   return (
     <nav

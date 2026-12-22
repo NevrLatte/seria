@@ -176,6 +176,74 @@ export function replayRecords(sets: ChronoSet[], typPomiaru: TypPomiaru): Record
   return events;
 }
 
+export interface BestSetResult {
+  id: string;
+  ciezar_kg: number | null;
+  powtorzenia: number | null;
+  czas_s: number | null;
+  e1rm: number | null;
+  at: Date;
+}
+
+/**
+ * Najlepsza seria w zakresie.
+ * ciężar: najwyższy e1RM (remis: większy ciężar, więcej powtórzeń, wcześniejsza data, id);
+ *   gdy brak serii kwalifikujących się do e1RM – największy ciężar, potem powtórzenia.
+ * powtórzenia: maks. powtórzeń; czas: najdłuższy czas.
+ */
+export function bestSet(sets: ChronoSet[], typPomiaru: TypPomiaru): BestSetResult | null {
+  const working = sets.filter((s) => isDone(s) && s.typ === "robocza");
+  if (working.length === 0) return null;
+  const byChrono = (a: ChronoSet, b: ChronoSet) => chronoCompare(a, b);
+  let pick: ChronoSet | undefined;
+  if (typPomiaru === "ciezar_powtorzenia") {
+    const withE = working
+      .map((s) => ({ s, e: setE1rm(s, typPomiaru) }))
+      .filter((x): x is { s: ChronoSet; e: number } => x.e !== null);
+    if (withE.length > 0) {
+      withE.sort(
+        (a, b) =>
+          (Math.abs(b.e - a.e) > EPS ? b.e - a.e : 0) ||
+          (b.s.ciezar_kg ?? 0) - (a.s.ciezar_kg ?? 0) ||
+          (b.s.powtorzenia ?? 0) - (a.s.powtorzenia ?? 0) ||
+          byChrono(a.s, b.s),
+      );
+      pick = withE[0].s;
+    } else {
+      const valid = working.filter((s) => isFiniteNumber(s.ciezar_kg) && isFiniteNumber(s.powtorzenia));
+      valid.sort(
+        (a, b) =>
+          (b.ciezar_kg ?? 0) - (a.ciezar_kg ?? 0) ||
+          (b.powtorzenia ?? 0) - (a.powtorzenia ?? 0) ||
+          byChrono(a, b),
+      );
+      pick = valid[0];
+    }
+  } else if (typPomiaru === "powtorzenia") {
+    const valid = working.filter((s) => isFiniteNumber(s.powtorzenia) && (s.powtorzenia ?? 0) > 0);
+    valid.sort(
+      (a, b) =>
+        (b.powtorzenia ?? 0) - (a.powtorzenia ?? 0) ||
+        (b.ciezar_kg ?? 0) - (a.ciezar_kg ?? 0) ||
+        byChrono(a, b),
+    );
+    pick = valid[0];
+  } else {
+    const valid = working.filter((s) => isFiniteNumber(s.czas_s) && (s.czas_s ?? 0) > 0);
+    valid.sort((a, b) => (b.czas_s ?? 0) - (a.czas_s ?? 0) || byChrono(a, b));
+    pick = valid[0];
+  }
+  if (!pick) return null;
+  return {
+    id: pick.id,
+    ciezar_kg: pick.ciezar_kg,
+    powtorzenia: pick.powtorzenia,
+    czas_s: pick.czas_s,
+    e1rm: setE1rm(pick, typPomiaru),
+    at: new Date(pick.at),
+  };
+}
+
 /** Zaokrąglenie do praktycznego kroku obciążenia (np. 2,5 kg). */
 export function roundToStep(value: number, step: number): number {
   if (step <= 0) return value;
